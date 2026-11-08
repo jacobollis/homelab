@@ -26,7 +26,7 @@ Every lab follows the same pattern: record the state as found, change one thing,
 | RHEL 10 enrolment, custom compliance, Conditional Access | Complete, VM since deleted |
 | Remediations | Complete |
 | Separate admin account, daily account with no admin roles | Complete |
-| Purview: sensitivity label, DLP, retention, eDiscovery | Complete except retention label, which is still propagating |
+| Purview: sensitivity label, DLP, retention, eDiscovery | Complete except the retention label, published but not yet applied to a file |
 
 ## Tenant baseline
 
@@ -274,7 +274,7 @@ Limits: one device and one user, user context only, unsigned scripts, no failed 
 
 - **Sensitivity label** with encryption and a footer. Applied in Word, emailed to an outside mailbox, and refused in the browser. Limit: the web viewer cannot open IRM files for anyone, so that is not an access-control result. A desktop test as an outside identity is still to do.
 - **DLP** for UK financial data on Exchange and OneDrive, blocking external sharing. A test email produced the non-delivery report, user notification, incident report, alert and Activity explorer events. Note: DLP incident reports quote the sensitive data in full, so their recipients must be a small trusted group.
-- **Retention** policy and a published retention label. The label had not reached OneDrive at the time of writing. Microsoft allows up to seven days.
+- **Retention** policy and a published retention label. The label had not reached OneDrive on the day I published it. Microsoft allows up to seven days. I have not checked for it or applied it to a file since.
 - **eDiscovery.** Global Administrator does not grant content search. It needs the eDiscovery Manager role group, and every search raises a default alert. Both are safeguards by design.
 - **Compliance Manager** read 62 percent overall, but customer-managed controls stood at 12 percent. I quote the customer-managed figure.
 - **SharePoint sharing was at its most permissive** as found: Anyone links, Edit by default, no expiry. I tightened it to existing and new guests, Specific people links and View by default. Nothing in the portal flagged the original state.

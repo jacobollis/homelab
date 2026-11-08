@@ -26,7 +26,7 @@ The host is powered off overnight to save electricity. That decision has consequ
 - At the end of a shutdown the UPS cuts its outlets and restores them when mains returns.
 - Unplug test: the UPS went on battery, NUT logged it, runtime read about 60 minutes at 11 percent load, and the on-battery alert reached Telegram on a three-minute pull.
 - Known limit: the ISP router is not on the UPS, so in a house-wide outage the internet goes too and no alert can leave until power returns.
-- Not yet tested: the full shutdown path end to end, and whether the BIOS boots the host by itself when the UPS restores power.
+- The firmware is set to power on when mains returns, read on its own settings screen, so the host should boot by itself when the UPS restores its outlets. Not yet tested: the full shutdown path end to end, which would prove that too.
 
 ## GPU passthrough
 

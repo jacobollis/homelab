@@ -84,7 +84,7 @@ Open faults, known gaps and next work, as of 8 November 2026. Listed in priority
 
 - The Mac mini was replaced too. Capture its Platform SSO, FileVault and sign-in evidence before writing up its build.
 - Restore the Windows Business plan on my account. The admin centre shows it saved, but the user's licence record has not changed since before the save.
-- Retention label: apply it once it propagates.
+- Retention label, published on 11 October: check it now shows in OneDrive, then apply it to a file and record it.
 - Sensitivity label: open the protected file in Word desktop as an outside identity to evidence the refusal.
 - Research whether a standard user's one-click override of a threat-intelligence block can be prevented. Record nothing until it is verified.
 - Lab device teardown in the correct order once all evidence is banked.
