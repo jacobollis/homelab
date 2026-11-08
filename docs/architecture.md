@@ -4,7 +4,7 @@
 
 | Component | Detail |
 |---|---|
-| Hypervisor | Proxmox VE 9.2, single node, legacy GRUB on a UEFI install |
+| Hypervisor | Proxmox VE 9.2, single node, GRUB on UEFI, not managed by proxmox-boot-tool. My notes said legacy GRUB until an upgrade ran `grub-install` for the EFI target. |
 | CPU | AMD Ryzen 9 9950X (16 cores, 32 threads) |
 | Memory | 192 GB DDR5 |
 | Board | ASUS ProArt X870E-Creator |
@@ -94,7 +94,7 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 | mon01 | Prometheus, Alertmanager and blackbox_exporter. Hand-installed binaries under one service account, no Docker. etckeeper versions its `/etc`. |
 | tasks01 | Vikunja task manager |
 | khoj01 | Khoj, a self-hosted search and chat over my Obsidian vault. Chat runs on llm01 over the LAN. Search embeddings run locally in the container. |
-| chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. |
+| chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. Open WebUI is pinned to a release tag and updated as a deliberate change, after a container backup and a cold copy of its database. A text-to-speech sidecar in the same compose stack reads answers aloud in Norwegian for listening practice. It publishes no port, so only Open WebUI can reach it, and it runs on CPU, leaving llm01's VRAM alone. |
 
 ### Retired
 

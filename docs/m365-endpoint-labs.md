@@ -268,7 +268,7 @@ Findings:
 
 Limits: one device and one user, user context only, unsigned scripts, no failed run to show failure handling.
 
-**Wind-down.** The package's assignment was removed and kept as evidence, the licence attestation withdrawn, and the E3 set to end at its term. One mistake: I removed the E3 before confirming the Windows Business plan was back on my account, the reverse of the planned order. The admin centre shows that plan ticked, but the user's licence record never changed. Proving a licence change from `licenseAssignmentStates` in Graph, not the admin centre panel, is how I found it. It is on the roadmap.
+**Wind-down.** The package's assignment was removed and kept as evidence, the licence attestation withdrawn, and the E3 set to end at its term. It expired on 3 November, and no further charge followed. One mistake: I removed the E3 before confirming the Windows Business plan was back on my account, the reverse of the planned order. The admin centre shows that plan ticked, but the user's licence record never changed. Proving a licence change from `licenseAssignmentStates` in Graph, not the admin centre panel, is how I found it. It is on the roadmap.
 
 ## Purview and Microsoft 365 apps (AB-900 study labs)
 

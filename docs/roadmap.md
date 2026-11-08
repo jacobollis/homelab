@@ -1,9 +1,14 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 3 November 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 8 November 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- Exit nodes found running kernels up to fourteen months old with newer ones installed, then patched, set to reboot themselves on a staggered schedule, and Tailscale set to update itself. [Case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted).
+- WPA2-Enterprise with the gateway's RADIUS server: one SSID, the VLAN chosen per user, the Lab user's deny and my user's positive control proved from a phone. [Networking](networking.md#wpa2-enterprise-with-radius-assigned-vlans).
+- Update round across the host, the containers and llm01, each backed up first. The GPU driver on llm01 updated in its own step and held again on purpose.
+- Open WebUI pinned to a release tag and updated with a cold database copy, and a text-to-speech sidecar added for Norwegian listening practice.
+- The Windows Enterprise E3 expired at its term with no further charge.
 - The gateway's IPS found blocking my own Git fetches as an outbound SSH scan. The signature kept on and scripted Git moved to port 443. [Case study 30](case-studies.md#30-my-own-gateway-blocked-my-git-fetches-as-a-scan).
 - SSH into the Mac mini for deploys: key-only Remote Login for one user, reachable on the tailnet from the MacBook only, password login proved refused.
 - The NAS's first data scrub completed in about six and a half hours, pool healthy. The NAS certificate renewed on schedule. The firmware reads Power On when mains returns after a UPS shutdown.
@@ -48,7 +53,7 @@ Open faults, known gaps and next work, as of 3 November 2026. Listed in priority
 ## Gateway roadmap
 
 1. Retire the old UniFi controller container from 13 November, after a 30-day safety net: protected final archive, out of the backup pool, destroyed, its commented probe deleted.
-2. **Next:** WPA2-Enterprise with the gateway's RADIUS server and dynamic VLANs, with the WiFi profile delivered to a Mac by Intune.
+2. **Next:** deliver the WPA2-Enterprise profile to the Mac mini through Intune, with the server certificate trusted by an Intune profile. First find out whether a username-and-password profile prompts at first join. If it does, the done-when needs certificate authentication.
 3. A time-boxed WireGuard and Teleport lab, torn down afterwards.
 4. A syslog receiver for firewall and IPS logs.
 5. Open question: the block-to-gateway counter on each segmented network rises with no client on the VLAN. Most likely the gateway's own traffic, not proven.
@@ -72,7 +77,6 @@ Open faults, known gaps and next work, as of 3 November 2026. Listed in priority
 - A dedicated least-privilege NAS account for the work desktop's file share mount.
 - A NAS-only DNS token for its certificate renewals. The Proxmox host already has its own.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.
-- Update Tailscale on the older exit nodes.
 - Prove the connector policy's seven-day re-authentication, prove the admin block refusing live, and decide whether the connector's write scopes are wanted.
 - Decide the admin account's roles: keep Global Administrator as a recorded decision, or narrow it, with Global Administrator kept on the break-glass accounts. A passkey and an authentication strength for admin roles either way.
 

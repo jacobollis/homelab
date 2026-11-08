@@ -294,3 +294,27 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **When a server offers a newer host key type, force the one you recorded** on the first connection, so the fingerprint shown is the one you checked on the server.
 - **A working connection that starts timing out points at the IPS.** Read the gateway's security events before touching keys or config.
 - **A cached `docker compose up -d --build` can leave the old container running.** Add `--force-recreate` when a deploy must restart, and check the created time.
+
+## Patching remote hosts
+
+- **Judge a host's patch level by the running kernel, not by apt.** Compare `uname -r` with `/var/run/reboot-required.pkgs`, and set automatic reboots with a time, staggered across hosts that share a role.
+- **Third-party repositories sit outside unattended-upgrades.** Use the vendor's own updater, or add the origin on purpose.
+- **Run an upgrade that restarts your access path as its own systemd unit,** with a log. It finishes after the session drops, and its status is there when you reconnect.
+- **Open the out-of-band console before rebooting a remote host,** and know what it depends on. A console that runs through an agent on the host needs the host's network.
+- **Read a host's time zone before setting a clock time on it.**
+
+## RADIUS and 802.1X
+
+- **RADIUS-assigned VLANs need a setting on each side.** The server needs VLAN assignment on for the network type, and each user needs the VLAN with tunnel type 13 and medium type 6. A user with no VLAN falls back to the SSID's network, which makes a good positive control.
+- **Turn the client's VPN off before testing a VLAN.** With Tailscale on, a subnet route reaches the main LAN and a deny test passes the wrong way.
+- **A phone uses a different private MAC per SSID.** Identify a test client by the MAC on the phone's own WiFi page, not by the gateway's model guess.
+- **Any answer from the target proves reachability.** An error page from the NAS shows the path is open. Only a timeout or a reset from elsewhere shows a block.
+
+## Containers and updates
+
+- **Check whether a SQLite database runs in WAL mode before copying it.** The newest writes can sit in the `-wal` file after a clean stop. Copy and restore all three files together, with the container stopped.
+- **Pull the new image before stopping the old container.** Over a slow link the pull is the long part. Done first, the outage is about a minute.
+- **Grep the whole container log for migrations.** By the time a container reads healthy, a short tail shows only page loads.
+- **A compose service with no `ports:` entry is reachable only by its neighbours.** Test it from inside a neighbour's container, which proves the path the application uses.
+- **`docker compose config` without `--services` prints the interpolated secrets.** Validate with `--services` or `--quiet` in any shared session.
+- **Check a project is still maintained before building on documentation that names it.** The speech server the front end's docs describe had been archived for ten months.

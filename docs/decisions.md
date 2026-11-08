@@ -207,3 +207,15 @@ The gateway's outbound SSH scan signature dropped my Git fetches from the Mac mi
 ## The Mac mini takes SSH through macOS Remote Login, from one device
 
 The Mac mini runs the standalone Tailscale app, which does not offer Tailscale SSH, so deploys use macOS Remote Login. Login is key-only, for one standard user, with root login off, set in a config file that sorts ahead of Apple's and proved with `sshd -T`. On the tailnet one grant allows it from the MacBook only. macOS also answers on the main LAN, since launchd owns the socket and the listen address cannot be narrowed, so key-only login is the control there.
+
+## Exit nodes reboot themselves, on a staggered schedule
+
+Unattended-upgrades installed kernels on the exit nodes, but nothing rebooted them, so one node was still on its build kernel fourteen months later. Each node now reboots itself after an update that needs one, at its own time, so the three are never down together. Tailscale updates itself, since its repository is outside unattended-upgrades. The trade is a short nightly outage on one node at a time, which costs nothing at that hour. [Case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted).
+
+## The GPU driver on llm01 stays held
+
+The NVIDIA packages on llm01 are held, and I update them by hand. Ubuntu's unattended-upgrades installs security updates on its own, and a driver replaced under a running Ollama leaves the loaded module and the libraries on different versions until a restart. A held driver changes only when I run the procedure: save the hold list, release it, upgrade, check the module is built for the running kernel, restart the VM from the host, check the GPU, hold again.
+
+## Container images are pinned, and updates are changes of their own
+
+Open WebUI ran a floating tag, so any pull could bring a new version and a database migration. It now runs a release tag, and the speech sidecar is pinned by digest. An update means editing the image line, after a container backup and a cold copy of the database, with the new image pulled while the old one keeps serving.

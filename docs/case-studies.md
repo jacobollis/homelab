@@ -327,7 +327,7 @@ The cause was the gateway's mDNS proxy, set to Auto. On Auto it reflects every n
 
 **Lessons.** Pick an exit node's location for the IP it gives you. Test the purpose against the service itself before building out. A Tailscale `ssh` rule needs a network grant to the same destination. Close public SSH at the provider, and keep a console route in.
 
-**Since then.** The Finnish exit node was retired a week later. Before deleting it I checked its peers: the only active one was my own SSH session, and nothing had used it for days. The policy file and DNS held no reference to it. Then the node came off the tailnet and the server was deleted. Three exit nodes remain. Tailscale on the older exit nodes still needs updating.
+**Since then.** The Finnish exit node was retired a week later. Before deleting it I checked its peers: the only active one was my own SSH session, and nothing had used it for days. The policy file and DNS held no reference to it. Then the node came off the tailnet and the server was deleted. Three exit nodes remain. All three were patched on 8 November, which showed that switching unattended-upgrades on was only half the job ([case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted)).
 
 ## 24. A Platform SSO join refused by a setting I changed the day before
 
@@ -450,3 +450,21 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 - I pasted an SSH config block into an interactive zsh prompt instead of into the file. zsh on macOS does not treat `#` as a comment there, and command lookup ignores case, so `HostName` ran `/bin/hostname`. It refused to rename the Mac without sudo. I checked all three of the Mac's names afterwards. Config now goes in with a heredoc.
 
 **Lesson.** When a connection that just worked starts timing out, read the gateway's security events before changing keys or config. A security control that blocks your own traffic is working. Route the legitimate traffic around it rather than switching it off.
+
+## 31. Exit nodes that patched themselves and never rebooted
+
+**Context.** Four Tailscale security bulletins were reported in late October, fixed in a client release my three exit nodes did not have. I read them from third-party summaries, not Tailscale's own page. Some sit in the Tailscale SSH server, which all three run. The exposure was low, since their SSH rules give root sessions to my own devices only, but the admin console showed all three behind.
+
+**What I checked first.** On each node: the running kernel, the Tailscale version, the Debian release, the unattended-upgrades setting, the kernels in `/boot`, and `/var/run/reboot-required.pkgs`. Then a simulated `apt full-upgrade`, to see that nothing would be removed.
+
+**Finding.** Unattended-upgrades was on and working on all three. It had installed every Debian update, kernels included. Nothing had ever rebooted the nodes. The UK node still ran the kernel it was built with, from August 2025, with eleven newer kernels installed and waiting. The German node had nine waiting and the Norwegian node one. Apt showed only six packages pending, so the package list looked nearly current while the running kernel was over a year old. Tailscale lagged for a separate reason: its own package repository sits outside the origins unattended-upgrades installs from.
+
+**The upgrade.** Upgrading Tailscale restarts its daemon, which ends the Tailscale SSH session the upgrade runs in. So each upgrade ran as its own systemd unit with a log file, which outlives the session. On every node the session dropped, and after reconnecting the unit read finished and the log ended cleanly. Then a reboot, then the kernel, Tailscale version and failed units read again, then an exit test from another device through each node. Before rebooting the UK node, I opened its provider's web console to confirm the way back in.
+
+**Change.** Each node now reboots itself after an update that needs it, at a set time, staggered so the three never go down together. One node runs on Oslo time and the others on UTC, so I read each node's time zone before choosing its slot. Tailscale now updates itself on all three. All three run the current kernel and Tailscale release.
+
+**What this corrects.** Case study 23 checked that unattended-upgrades was switched on, and stopped there. That was half the job. A node that installs patches and never reboots is not patched.
+
+**Not yet shown.** An automatic reboot taking place. The next kernel update will prove it.
+
+**Lesson.** Judge a host's patch level by its running kernel, not by apt. Compare `uname -r` with what is installed, and set automatic reboots with a time. Third-party repositories need their own updater or a deliberate origin entry.

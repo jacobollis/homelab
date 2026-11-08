@@ -202,7 +202,34 @@ Evidence, from a laptop on the guest SSID with Tailscale quit, so the subnet rou
 
 Three things stay open, all low priority. Ping to the guest gateway fails although the built-in rule allows it. The zone's hit counters do not match the tests: the rules aimed at the private ranges stayed at zero while a different built-in rule counted thousands. And the wired path on the guest port is untested. The portal listener on the gateway answers guests with an HTTP error even with no portal enabled; I accepted that rather than block it, since a future portal would need it. See [case study 20](case-studies.md#20-a-guest-network-that-needed-no-custom-rules).
 
-Later phases, in order: WPA2-Enterprise with the gateway's RADIUS server and dynamic VLANs delivered to a Mac through an Intune WiFi profile, and a time-boxed VPN lab that ends with every server turned off.
+## WPA2-Enterprise with RADIUS-assigned VLANs
+
+The next phase puts one WPA2-Enterprise SSID in front of several networks, with the RADIUS server choosing the VLAN per user. Part 1, the server, the SSID and the VLAN assignment, is done. Part 2 delivers the profile to a Mac through Intune.
+
+- **The gateway's built-in RADIUS server,** not an external one. RADIUS-assigned VLANs are on for wireless only. No switch port runs 802.1X.
+- **Two local users.** A test user carries the Lab VLAN in its RADIUS attributes. My own user carries no VLAN, so it falls back to the SSID's own network. That makes my user the positive control for the test user's deny.
+- **One SSID, WPA2-Enterprise against the built-in server,** on both bands.
+
+Evidence, from an iPhone with Tailscale off, so the subnet route could not stand in for the LAN:
+
+| Test | Expected | Result |
+|---|---|---|
+| Join as the test user | Lab address and Lab gateway | Lab address and gateway |
+| A public website, as the test user | Allowed | Loaded |
+| NAS admin UI, as the test user | Blocked by the Lab zone | Timed out |
+| Join as my user | Main network address and gateway | Main network address and gateway |
+| NAS admin UI, as my user | Reachable, the positive control | Answered. A plain HTTP request to the HTTPS port drew an error page from the NAS, which still proves the path. |
+| A wrong password | Refused | Refused, on my own check, with no screenshot |
+
+Gaps, recorded rather than hidden:
+
+- **The server certificate is self-signed by the gateway.** The phone showed it as not verified, and I approved it by hand at first join. Delivering trust in that certificate through Intune is part of part 2.
+- **Protected management frames.** I set it to Optional before saving and did not read it back.
+- **The EAP method** the server negotiated was not read.
+
+Part 2 starts with a question, not a build: whether an Intune macOS WiFi profile with a username and password stores the credential or prompts at first join. If it prompts, a join without typing a password needs certificate authentication, which needs a PKI this lab does not have, so the done-when changes before anything is built.
+
+After that, a time-boxed VPN lab that ends with every server turned off.
 
 ## Host firewalling
 
