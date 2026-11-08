@@ -4,14 +4,14 @@ A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I
 
 This repo documents how it is built, what failed, how I diagnosed it, and what I changed as a result.
 
-Snapshot: 15 October 2026.
+Snapshot: 8 November 2026.
 
 ## What this demonstrates
 
 | Area | Evidence | Read |
 |---|---|---|
 | Endpoint management | Windows Autopilot (user-driven, Entra joined), compliance policies on Windows, macOS, Android and RHEL 10, silent BitLocker, Win32 app packaging with supersedence, update rings, Remediations with scheduled drift correction proved, Platform SSO with the Secure Enclave method, FileVault escrow | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
-| Identity and access | Conditional Access requiring a compliant device or app protection, break-glass accounts, consent settings hardened after an accidental admin consent | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
+| Identity and access | Conditional Access requiring a compliant device or app protection, a separate admin account under its own all-resources device policy, a vendor-range exclusion with a compensating MFA policy for a server-side connector, break-glass accounts, consent settings hardened after an accidental admin consent | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Endpoint security | Defender for Endpoint onboarded on Windows, macOS and Android, network protection in block mode, web content filtering in Edge and Firefox | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Data protection | Sensitivity label with encryption, DLP blocking external email, retention, eDiscovery content search | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Network edge | UniFi Cloud Gateway behind a shared ISP router, a live renumber of the whole estate, IPS in block mode, encrypted DNS upstream, zone-based firewall with segmented lab, untrusted-desktop, IoT and guest VLANs, WPA2-Enterprise with RADIUS-assigned VLANs, a scoped mDNS proxy, every allow and deny proved by test | [Networking](docs/networking.md) |
@@ -48,7 +48,7 @@ flowchart LR
   nas -- "Hyper Backup" --> offsite["Offsite storage box"]
   mon01 -- "alerts" --> phone["Telegram"]
   ap01 --> tenant["M365 Business Premium tenant<br/>Intune, Entra, Defender, Purview"]
-  devices["Mac mini, Android, iPhone"] --> tenant
+  devices["MacBook, Mac mini, Android, iPhone"] --> tenant
 ```
 
 ## Layout
@@ -68,7 +68,7 @@ flowchart LR
 
 ## About
 
-Jacob Ollis. 1st Line IT Support Engineer at a Modern Workplace MSP from October 2026, building toward endpoint management and, longer term, cybersecurity. First-Class BSc in IT.
+Jacob Ollis. 1st Line IT Support Engineer at a Modern Workplace MSP since October 2026, building toward endpoint management and, longer term, cybersecurity. Studying for Microsoft AB-900 and AZ-900. First-Class BSc in IT.
 
 LinkedIn: https://www.linkedin.com/in/jacobollis/
 
