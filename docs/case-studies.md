@@ -465,6 +465,49 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **What this corrects.** Case study 23 checked that unattended-upgrades was switched on, and stopped there. That was half the job. A node that installs patches and never reboots is not patched.
 
-**Not yet shown.** An automatic reboot taking place. The next kernel update will prove it.
+**Since then.** By 28 November all three nodes ran a newer kernel than the one I rebooted them onto by hand, with no reboot pending, so the automatic reboots work. Tailscale's auto-update did not keep up: all three read it on and still ran the previous release sixteen days after the next one. I updated them by hand, again in their own systemd units. I also read Tailscale's own bulletin page this time. It confirms the four October bulletins and their fixed version.
 
 **Lesson.** Judge a host's patch level by its running kernel, not by apt. Compare `uname -r` with what is installed, and set automatic reboots with a time. Third-party repositories need their own updater or a deliberate origin entry.
+
+## 32. A NAS update that silently stopped vault sync for nine days
+
+**Symptom.** Nothing in my Obsidian vault was syncing. The NAS is the Syncthing hub. Its web UI listed every device as disconnected, showed the folder up to date, and read two of two listeners working.
+
+**What I checked.** Every peer had failed together, so the fault was at the hub. Each device's last-seen time on the NAS was 30 October, the morning I updated the NAS's Tailscale package by hand. The NAS's own outbound attempts to devices on its own LAN failed with "network is unreachable", which happens when the source address a service is bound to has gone. Syncthing on the NAS listens only on its tailnet address. `ip -br addr show tailscale0` on the NAS answered that the device did not exist.
+
+**Cause.** The package update had left Tailscale running in userspace mode, with no kernel interface. Everything that listens on all interfaces kept working: the subnet route, `tailscale ping` and the NAS admin page over the tailnet. That is why the update looked clean when I checked the route straight afterwards. Only the one service bound to the tailnet address stopped. Its listener count still read healthy, because the sockets were opened before the address went away.
+
+**Change.** From a LAN session, since restarting Tailscale ends sessions over the tailnet: Tailscale's host configuration command, a package restart, then a Syncthing restart. The interface came back with its address and both Macs read up to date within minutes. A boot task now does the same at every start. Its first version waited for the interface to exist, and the interface appeared a few seconds before its address, so the task now waits for the address itself, with a timeout. A manual run proved it with no other step.
+
+**Also found.**
+
+- An older boot task already existed, recorded as covering package updates. The outage disproved that record. I built the new task before reading it, so both exist until the old one is deleted.
+- The traded-in Mac mini was still listed as a device on the NAS. Removed.
+- Four sync conflict copies appeared once sync resumed. I compared size, hash and the lines each side lacked before deleting them. They were the stale side.
+
+**The next update.** On 15 November the next Tailscale package updated cleanly, with the interface holding its address straight away. One clean result does not prove the cause is gone, since it was never found. After every update on the NAS I read the interface and the sync status, not `tailscale ping`.
+
+**Still open.** Nothing alerted for nine days. The monitoring container cannot reach the NAS's tailnet address, by design, since no grant lets one infrastructure node reach another. A sync check needs another vantage point. Until I choose one, I read each device's last-seen time during the weekly NAS check.
+
+**Lesson.** A health check that passes through a different path from the service proves nothing about the service. After a network change, test the exact address and port each service binds to.
+
+## 33. A sync client that never sent a packet
+
+**Symptom.** Synology Drive on the Mac mini showed a connection error. Its sync task said the server's certificate had changed, and re-entering the connection failed with "check your network settings". The Proxmox UI did not load from the Mac either, which pointed me at the network.
+
+**What I checked, in order.**
+
+1. Routing and the VLAN. The Mac, the NAS and the host are on the same network, so their traffic never crosses the gateway. From Terminal, the Drive port and the admin port on the NAS both answered. The Proxmox host did not answer at that hour either. It is usually off overnight, so I set it aside.
+2. A NAS upgrade. The NAS's version file dated its last upgrade to before the Mac mini was set up.
+3. The certificate. I suspected the Drive server would not present an elliptic-curve certificate. Instead of reissuing the real certificate as RSA, I bound a temporary self-signed RSA certificate to the Drive server. It failed the same way, so the theory went, and the renewal path stayed as it was.
+4. The client's logs. The first secure-channel failure was logged on 19 November, the day the client updated itself to a new build. None of the client's logs back to 13 November held one before that. On the NAS the Drive service was listening and its own log held no errors.
+
+**What settled it.** A packet capture on the NAS, filtered to the Mac and the Drive port, during a connect attempt. It saw zero packets. The client never sent anything, which cleared the server, the certificate and the path in one step.
+
+**Cause.** In macOS Privacy & Security, the client's Local Network permission was off. I turned it on and the connection and the sync task went green. Most likely the self-update reset it. That rests on the timing and is not proven. Terminal has its own grant, which is why every test I ran from Terminal passed.
+
+**The certificate message.** The client had pinned the certificate the Drive server presented when it first paired. The server's certificate binding had since changed, and a binding change takes effect at the service's next restart. Every NAS service is now on one certificate and the old one is deleted, on my own check, not yet read back from a screenshot. The Mac now connects by the certificate's hostname. My DNS answers that name with the NAS's tailnet address, so on this LAN client a hosts entry maps it to the LAN address.
+
+**The same morning.** Firefox on the same Mac could not reach the Proxmox host's LAN address, while Safari and Terminal could. Its Local Network switch read on. Switching it off, quitting Firefox and switching it on fixed it. Two apps on one Mac with a broken grant in one morning, by two different routes. The cause is not known, and it is an open item.
+
+**Lesson.** Capture on the server before blaming the network. Zero packets means the client never sent. After any app update on a Mac, check its Local Network permission before testing the path, and treat a switch that reads on as unproven until the app itself connects.

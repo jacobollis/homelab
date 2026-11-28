@@ -85,6 +85,7 @@ Listed so they are not mistaken for coverage:
 - **Mail flow.** Nothing alerts if the tenant domain stops receiving mail.
 - **One dead scrape job.** A SMART exporter job points at an exporter that was never built. It reads down permanently, which hides any new down target in a quick count. SMART data still arrives through the node_exporter textfile collector. To be built or deleted.
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
+- **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). The monitoring container cannot reach the NAS's tailnet address, by design, so a sync check needs another vantage point. Until then I read each device's last-seen time on the NAS weekly.
 
 ## Backups
 

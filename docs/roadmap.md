@@ -1,9 +1,13 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 8 November 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 28 November 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- A nine-day vault sync outage traced to a NAS package update that left Tailscale without its kernel interface, fixed, and guarded by a boot task that waits for the address. [Case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days).
+- A sync client on the Mac mini traced, by a capture on the NAS, to a Local Network permission lost at a self-update. [Case study 33](case-studies.md#33-a-sync-client-that-never-sent-a-packet).
+- Security pass across the estate after a NAS advisory, a Proxmox kernel advisory for the NFS server and a gateway kernel fix: the NAS, the host to Proxmox VE 9.3, the containers, llm01, the editing VM, the lab device and the exit nodes, each checked afterwards. The gateway was already on a version past its fix, by auto-update. The exit nodes' automatic reboots proved.
+- The game controller moved off the USB switch to passthrough by USB ID, after it froze for seconds at a time.
 - Exit nodes found running kernels up to fourteen months old with newer ones installed, then patched, set to reboot themselves on a staggered schedule, and Tailscale set to update itself. [Case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted).
 - WPA2-Enterprise with the gateway's RADIUS server: one SSID, the VLAN chosen per user, the Lab user's deny and my user's positive control proved from a phone. [Networking](networking.md#wpa2-enterprise-with-radius-assigned-vlans).
 - Update round across the host, the containers and llm01, each backed up first. The GPU driver on llm01 updated in its own step and held again on purpose.
@@ -19,7 +23,7 @@ Open faults, known gaps and next work, as of 8 November 2026. Listed in priority
 - IoT zone for the speaker pair, with app control on one port and the mDNS proxy scoped to two networks and one service. [Networking](networking.md#iot-zone-for-the-speaker-pair).
 - A connector deny test that passed for an administrator, traced to the Global Administrator exemption and closed with a Conditional Access block. [Case study 28](case-studies.md#28-a-deny-test-that-passed-the-wrong-way).
 - A retired mailbox's sign-in failures traced to a dead job on the NAS, and the job removed. [Case study 29](case-studies.md#29-a-retired-mailbox-still-trying-to-sign-in).
-- The Finnish exit node retired, the NAS's Tailscale client updated with its subnet route intact, the unused Intune licence cancelled.
+- The Finnish exit node retired, the NAS's Tailscale client updated with its subnet route intact, the unused Intune licence cancelled. Correction: that update also left Tailscale without its kernel interface and stopped vault sync for nine days ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)).
 - Message relay rebuilt on the new Mac mini, and the Untrusted desktop's direct path to it proved after the gateway policy moved to its address.
 - Wake-on-LAN from power-off fixed: the firmware setting was off. [Case study 27](case-studies.md#27-wake-on-lan-that-my-notes-said-was-on).
 - A server-side Microsoft 365 connector admitted through Conditional Access with a vendor-range exclusion and a compensating policy, and the admin account moved to its own all-resources device policy. [Case study 26](case-studies.md#26-a-server-side-connector-blocked-by-a-device-policy).
@@ -52,7 +56,7 @@ Open faults, known gaps and next work, as of 8 November 2026. Listed in priority
 
 ## Gateway roadmap
 
-1. Retire the old UniFi controller container from 13 November, after a 30-day safety net: protected final archive, out of the backup pool, destroyed, its commented probe deleted.
+1. Retire the old UniFi controller container, due since 13 November after a 30-day safety net: protected final archive, out of the backup pool, destroyed, its commented probe deleted.
 2. **Next:** deliver the WPA2-Enterprise profile to the Mac mini through Intune, with the server certificate trusted by an Intune profile. First find out whether a username-and-password profile prompts at first join. If it does, the done-when needs certificate authentication.
 3. A time-boxed WireGuard and Teleport lab, torn down afterwards.
 4. A syslog receiver for firewall and IPS logs.
@@ -68,6 +72,7 @@ Open faults, known gaps and next work, as of 8 November 2026. Listed in priority
 4. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
 5. An expected-downtime design for the dead-man's switch.
 6. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
+7. A check that alerts when vault sync stops, from a vantage point that can reach the NAS's tailnet address.
 
 ## Security hardening
 

@@ -318,3 +318,30 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **A compose service with no `ports:` entry is reachable only by its neighbours.** Test it from inside a neighbour's container, which proves the path the application uses.
 - **`docker compose config` without `--services` prints the interpolated secrets.** Validate with `--services` or `--quiet` in any shared session.
 - **Check a project is still maintained before building on documentation that names it.** The speech server the front end's docs describe had been archived for ten months.
+
+## Services bound to an address
+
+- **A Synology Tailscale package update can leave Tailscale in userspace mode.** Everything listening on all interfaces keeps working. Only a service bound to the tailnet address stops. After every update, read `ip -br addr show tailscale0` and the service itself, not `tailscale ping`.
+- **A listener count does not prove anything reaches the listener.** Sockets opened before an address went away still count. Outbound errors such as "network is unreachable" to the service's own LAN are the tell.
+- **When every peer of a hub fails at once, start at the hub, and date the fault from the peers' last-seen times.** Then match the date to the change log.
+- **A boot task that restarts a service bound to an address must wait for the address, not the interface.**
+- **Read the records for an existing fix before building one.**
+
+## Client-side faults on macOS
+
+- **Capture on the server before blaming the network.** Zero packets during a connect attempt means the client never sent, which clears the server, the certificate and the path at once.
+- **A Mac app's self-update can leave its Local Network permission off.** Terminal holds its own grant, so tests from Terminal pass while the app fails. Check the app's grant after any update.
+- **A Local Network switch that reads on is not proof the grant works.** Switch it off, quit the app, switch it on.
+- **An app's error dialog can name the wrong layer.** Two certificate and network messages both pointed away from the cause.
+- **Test a theory with a reversible change before a permanent one.** A temporary certificate disproved a key-type theory in minutes, and the real certificate's renewal path stayed untouched.
+
+## Patch passes
+
+- **Read every appliance's version at the start of a pass.** Devices on auto-update move major versions overnight, and may already be past the fix.
+- **Check an advisory's fixed versions against the upgrade simulation** before running it.
+- **Read an upgrade's new dependencies, not only its removals.** A Proxmox minor release installed a multipath daemon enabled at boot. `multipath -ll` printing nothing afterwards is the check.
+- **needrestart ignores `apt-get -y`.** Set `NEEDRESTART_MODE=l` for unattended runs.
+- **Keep the package that carries your session out of the main transaction.** Upgrade everything else in the foreground, then replace Tailscale in its own systemd unit.
+- **Read the running kernel at the start of a session, not the notes.** Unattended kernel installs plus a nightly power cycle change it with no record.
+- **DKMS builds an out-of-tree driver only for kernels installed after it.** Record which fallback kernel actually carries the driver.
+- **Tailscale auto-update is eventual, not prompt.** After a bulletin, push the update by hand and read `tailscale version`.

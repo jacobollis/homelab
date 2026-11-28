@@ -210,7 +210,7 @@ The Mac mini runs the standalone Tailscale app, which does not offer Tailscale S
 
 ## Exit nodes reboot themselves, on a staggered schedule
 
-Unattended-upgrades installed kernels on the exit nodes, but nothing rebooted them, so one node was still on its build kernel fourteen months later. Each node now reboots itself after an update that needs one, at its own time, so the three are never down together. Tailscale updates itself, since its repository is outside unattended-upgrades. The trade is a short nightly outage on one node at a time, which costs nothing at that hour. [Case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted).
+Unattended-upgrades installed kernels on the exit nodes, but nothing rebooted them, so one node was still on its build kernel fourteen months later. Each node now reboots itself after an update that needs one, at its own time, so the three are never down together. Tailscale updates itself, since its repository is outside unattended-upgrades. Its auto-update proved slow, sixteen days behind a release, so after a bulletin I push the update by hand. The trade is a short nightly outage on one node at a time, which costs nothing at that hour. [Case study 31](case-studies.md#31-exit-nodes-that-patched-themselves-and-never-rebooted).
 
 ## The GPU driver on llm01 stays held
 
@@ -219,3 +219,11 @@ The NVIDIA packages on llm01 are held, and I update them by hand. Ubuntu's unatt
 ## Container images are pinned, and updates are changes of their own
 
 Open WebUI ran a floating tag, so any pull could bring a new version and a database migration. It now runs a release tag, and the speech sidecar is pinned by digest. An update means editing the image line, after a container backup and a cold copy of the database, with the new image pulled while the old one keeps serving.
+
+## The gateway and network devices stay on auto-update
+
+The gateway, its apps, the switch and the access point update themselves daily, overnight. During a security pass I found the gateway already on a version past a critical kernel fix, with no step from me. I judged that from the version number, not a release note for the exact build. The cost is that major versions arrive unannounced, so I read the appliances' versions at the start of every patch pass instead of assuming my notes are current.
+
+## The editing VM stays on Rocky Linux 8
+
+Rocky 8.10 is the last 8.x release and gets security updates until May 2029. The editing software's readme still names Rocky 8 as its Linux minimum, and Rocky documents no supported in-place major upgrade. I patch 8.10 and will build a fresh Rocky 9 VM when the vendor names a newer base, or by early 2028, with the current VM kept as the rollback.

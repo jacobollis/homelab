@@ -4,7 +4,7 @@
 
 | Component | Detail |
 |---|---|
-| Hypervisor | Proxmox VE 9.2, single node, GRUB on UEFI, not managed by proxmox-boot-tool. My notes said legacy GRUB until an upgrade ran `grub-install` for the EFI target. |
+| Hypervisor | Proxmox VE 9.3, single node, GRUB on UEFI, not managed by proxmox-boot-tool. My notes said legacy GRUB until an upgrade ran `grub-install` for the EFI target. |
 | CPU | AMD Ryzen 9 9950X (16 cores, 32 threads) |
 | Memory | 192 GB DDR5 |
 | Board | ASUS ProArt X870E-Creator |
@@ -56,6 +56,8 @@ In July 2026 I reversed the two GPUs' roles by changing `hostpci` assignments on
 ### USB passthrough
 
 work01 gets the board's ASM4242 USB4 controller as a whole PCI device, gated by the same mutex as the GPU. It also gets a single USB Bluetooth adapter by vendor and product ID. The UPS and the onboard Bluetooth module stay on the host.
+
+The game controller is passed to work01 by vendor and product ID too, from a rear port on the host. Through a USB switch on the passed-through USB4 controller, it froze for about two seconds at a time with no disconnect. After the move, four sessions ran clean. The move took both the switch and the passed-through controller out of the path, so which of the two was at fault is not known. The cost is that the controller follows work01 only.
 
 Whole-controller passthrough hides every port on that controller from the host, whatever the connector shape. A device plugged into one of those ports powers up and never enumerates on the host. I map each physical port to its controller before plugging in anything that matters.
 
@@ -116,7 +118,7 @@ Synology DS1525+.
 - Tailscale subnet router for the home LAN. It is not an exit node.
 - On its own UPS over USB, with DSM's UPS support enabled.
 - NFS exports are scoped to the single client address that uses each one.
-- Hub for Obsidian vault sync through Syncthing.
+- Hub for Obsidian vault sync through Syncthing, which listens on the NAS's tailnet address only. A boot task restores Tailscale's kernel interface, waits for its address and restarts Syncthing, after a package update left Tailscale in userspace mode and sync stopped for nine days ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)).
 - RAID 6 over five drives, Btrfs volume. Data scrubbing had never run when I first checked, so a drive rebuild would have been the first full read of some data in a year. The first full scrub, started by hand, completed in about six and a half hours with the pool healthy. It now runs monthly.
 - The volume is encrypted with DSM's key vault set to Local, so the NAS unlocks itself at boot. That protects drives that leave the box, not a stolen running unit. The recovery key is kept outside the NAS.
 - Remote shell on a non-default SSH port only. SFTP and rsync are off: an open port 22 that looked like SFTP turned out to be rsync's SSH transport, and nothing used it. No DDNS entry and no port forwards.

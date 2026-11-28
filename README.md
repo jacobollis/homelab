@@ -15,10 +15,10 @@ Snapshot: 8 November 2026.
 | Endpoint security | Defender for Endpoint onboarded on Windows, macOS and Android, network protection in block mode, web content filtering in Edge and Firefox | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Data protection | Sensitivity label with encryption, DLP blocking external email, retention, eDiscovery content search | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Network edge | UniFi Cloud Gateway behind a shared ISP router, a live renumber of the whole estate, IPS in block mode, encrypted DNS upstream, zone-based firewall with segmented lab, untrusted-desktop, IoT and guest VLANs, WPA2-Enterprise with RADIUS-assigned VLANs, a scoped mDNS proxy, every allow and deny proved by test | [Networking](docs/networking.md) |
-| Virtualisation | Proxmox VE 9.2, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that keeps two VMs off one GPU | [Architecture](docs/architecture.md) |
+| Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that keeps two VMs off one GPU | [Architecture](docs/architecture.md) |
 | Remote access | Tailscale with a four-zone least-privilege ACL, subnet router, self-hosted exit nodes, tailnet-wide DNS filtering | [Networking](docs/networking.md) |
 | Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on an independent drive, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup | [Monitoring and backups](docs/monitoring-and-backups.md) |
-| Troubleshooting | Thirty-one written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
+| Troubleshooting | Thirty-three written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
 
 ## Scope, stated plainly
 
@@ -34,7 +34,7 @@ flowchart LR
   isp["Shared ISP router<br/>(not mine)"] --> gw["UniFi Cloud Gateway Ultra<br/>firewall, IPS, DHCP, DNS"]
   gw --> sw["UniFi 2.5G switch"]
   sw --> ap["UniFi U7 Lite AP"]
-  subgraph host["fulcrum-pve (Proxmox VE 9.2)"]
+  subgraph host["fulcrum-pve (Proxmox VE 9.3)"]
     llm01["llm01 VM<br/>Ollama, RTX 5070 Ti"]
     work01["work01 VM<br/>daily desktop, RTX 5080"]
     edit01["edit01 VM<br/>DaVinci Resolve, RTX 5080"]
