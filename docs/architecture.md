@@ -35,15 +35,17 @@ Two GPUs are passed through with VFIO. The host never loads a driver for either.
 | GPU | Slot | Assigned to | Notes |
 |---|---|---|---|
 | RTX 5070 Ti | PCIEX16_1, vertical mount on a 600 mm riser rated PCIe 4.0 | llm01 only | Slot capped at Gen4 in BIOS since October 2026, closed after nine clean cold boots. The firmware's primary display is the integrated GPU, so neither card is initialised by firmware for the host. See [case study 1](case-studies.md#1-a-gpu-that-fell-off-the-bus-gen5-over-a-gen4-cable). |
-| RTX 5080 | PCIEX16_2, direct | Shared by work01 and edit01 | Only one of the two VMs can hold it at a time |
+| RTX 5080 | PCIEX16_2, direct | Shared by work01, edit01 and short-lived test VMs | Only one VM can hold it at a time |
 
 Both x16 slots run x8/x8 with both populated.
 
-### Sharing one GPU between two VMs
+### Sharing one GPU between several VMs
 
-work01 and edit01 both have the RTX 5080 in their config. A Proxmox hookscript, `gpu-mutex.sh`, runs before either starts. It holds a list of VMIDs that share the card and refuses to start a VM if another VM on that list is running. It keys on VMID membership and `qm status` only. It hardcodes no PCI address, so a card can be moved between VMs by changing `hostpci` assignments without editing the script.
+Every VM that shares the RTX 5080 has it in its config. A Proxmox hookscript, `gpu-mutex.sh`, runs before any of them starts. It holds a list of VMIDs that share the card and refuses to start a VM if another VM on that list is running. It keys on VMID membership and `qm status` only. It hardcodes no PCI address, so a card can be moved between VMs by changing `hostpci` assignments without editing the script.
 
 It only blocks starts. It performs no GPU reset, unbind or preparation.
+
+A clone copies the hookscript line, and the script lets any VMID outside its list start freely. So a new VMID goes on the list before the clone's first start, and the refusal is proved with the clone running.
 
 In July 2026 I reversed the two GPUs' roles by changing `hostpci` assignments only. The cards did not move physically. The script's header comment was not updated at the time and described the old mapping for two months. The lesson is in [lessons](lessons.md).
 
@@ -55,9 +57,11 @@ In July 2026 I reversed the two GPUs' roles by changing `hostpci` assignments on
 
 ### USB passthrough
 
-work01 gets the board's ASM4242 USB4 controller as a whole PCI device, gated by the same mutex as the GPU. It also gets a single USB Bluetooth adapter by vendor and product ID. The UPS and the onboard Bluetooth module stay on the host.
+The VMs that share the RTX 5080 get the board's ASM4242 USB4 controller as a whole PCI device, gated by the same mutex as the GPU. They also get a single USB Bluetooth adapter by vendor and product ID. The UPS and the onboard Bluetooth module stay on the host.
 
-The game controller is passed to work01 by vendor and product ID too, from a rear port on the host. Through a USB switch on the passed-through USB4 controller, it froze for about two seconds at a time with no disconnect. After the move, four sessions ran clean. The move took both the switch and the passed-through controller out of the path, so which of the two was at fault is not known. The cost is that the controller follows work01 only.
+The game controller's wireless receiver is passed by vendor and product ID too, from a rear port on the chipset's USB controller. An earlier wired controller froze for about two seconds at a time through a USB switch on the passed-through USB4 controller. Moving it to a host port fixed that, but the move took both the switch and the USB4 controller out of the path, so which was at fault is not known. That controller is now retired.
+
+In December I found the desktop VM's line for the receiver written by host port, not by ID. A port line hands the VM whatever sits in that socket when it starts. This socket was on the CPU's USB controller, the one I keep for an external drive enclosure, so plugging my USB boot drive in there would have put it into the desktop VM. The line now names the receiver's ID, the receiver sits on the chipset's controller, and the retired controller's lines are gone from every VM. `readlink -f /sys/bus/usb/devices/<bus-port>` names the PCI controller behind any socket.
 
 Whole-controller passthrough hides every port on that controller from the host, whatever the connector shape. A device plugged into one of those ports powers up and never enumerates on the host. I map each physical port to its controller before plugging in anything that matters.
 
@@ -105,7 +109,7 @@ Each retirement was a decision, not an accident. The reasons are in [decisions](
 - Three gaming VMs. A game library later came back on the work desktop only, on its own unbacked disk ([decisions](decisions.md#a-game-library-on-the-desktop-on-a-disk-with-no-backup)).
 - An n8n automation container, a Terraform container and a container-image update watcher.
 - A Hetzner VPS that hosted a self-hosted chat service.
-- The self-hosted UniFi Network controller container. The UniFi gateway now runs the controller. The container is stopped and kept for 30 days from the cutover as the rollback, then destroyed.
+- The self-hosted UniFi Network controller container. The UniFi gateway now runs the controller. The container was kept stopped for 30 days as the rollback and destroyed in November, with two final archives kept protected.
 - A RHEL 10 VM used for the Intune Linux lab. The lab finished, so the VM was deleted after its Intune and Entra records were removed.
 
 Final backup archives of destroyed guests are kept and protected from pruning.

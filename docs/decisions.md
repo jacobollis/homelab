@@ -28,7 +28,7 @@ Nothing on `tag:infra` can reach anything else on `tag:infra` over the tailnet. 
 
 ## Gaming moved off this host
 
-Three gaming VMs were retired. The host's job is work, local AI, editing and labs. Removing gaming also removed Discord and game launchers from the estate and simplified GPU sharing to two VMs.
+Three gaming VMs were retired. The host's job is work, local AI, editing and labs. Removing gaming also removed Discord and game launchers from the estate and simplified GPU sharing to two VMs at the time.
 
 ## A game library on the desktop, on a disk with no backup
 
@@ -36,7 +36,7 @@ In October I put a game library back on the work desktop, which partly reverses 
 
 ## Infrastructure as code dropped
 
-I ran Terraform against the Proxmox API in a dedicated container and retired it in October 2026. The estate is one node with a small number of hand-built guests, and my target is endpoint management, not DevOps. The container and its state were archived. The Terraform files are not in this repo yet, so I make no claim about them here.
+I ran Terraform against the Proxmox API in a dedicated container and retired it in October 2026. The estate is one node with a small number of hand-built guests, and my target is endpoint management, not DevOps. The container and its state were archived. In November I decided not to publish the Terraform files either. They would evidence DevOps work, outside my lane, so I make no claim about them here.
 
 ## Automation stack retired
 
@@ -114,7 +114,7 @@ The UPS's own thresholds were 5 minutes and 10 percent. Stopping two GPU VMs and
 
 ## One DNS token per host for certificate challenges
 
-The Proxmox host got its own DNS token, scoped to one zone with DNS edit and zone read, rather than reusing the token shared by older services. Losing one host's token then exposes one host. The NAS still uses the shared token and is next.
+The Proxmox host got its own DNS token, scoped to one zone with DNS edit and zone read, rather than reusing the token shared by older services. Losing one host's token then exposes one host. The NAS got its own in November. I then deleted the old shared token and proved it dead with a failed call. Copies of it sat in old archives, and deleting files could not recall those, but revoking the token made every copy useless.
 
 ## The gateway's mDNS proxy is off
 
@@ -227,3 +227,7 @@ The gateway, its apps, the switch and the access point update themselves daily, 
 ## The editing VM stays on Rocky Linux 8
 
 Rocky 8.10 is the last 8.x release and gets security updates until May 2029. The editing software's readme still names Rocky 8 as its Linux minimum, and Rocky documents no supported in-place major upgrade. I patch 8.10 and will build a fresh Rocky 9 VM when the vendor names a newer base, or by early 2028, with the current VM kept as the rollback.
+
+## The personal agent keeps a group entry in its deny list
+
+Under its current model runtime, OpenClaw puts every turn on a restricted surface with no execution environment when the deny list holds an entry outside the runtime's audited set. A deny list of audited names only would put turns back on the full surface. So at least one group entry stays, whatever else changes. [Case study 34](case-studies.md#34-an-agents-deny-list-that-did-not-cover-its-runtime).

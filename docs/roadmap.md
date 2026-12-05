@@ -1,9 +1,18 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 28 November 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 5 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- An agent's deny list found not to cover its new model runtime: the agent stopped, then cleared against the framework's documented control with a canary checked on disk. [Case study 34](case-studies.md#34-an-agents-deny-list-that-did-not-cover-its-runtime).
+- Two alert rules found firing on the wrong event during a parallel run, and fixed on both systems after promtool unit tests. [Case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event).
+- The old UniFi controller container retired, with two protected final archives.
+- One DNS token per host for certificate renewals. The NAS got its own, and the old shared token was deleted and proved dead.
+- The dead SMART exporter job deleted. Every scrape target reads up.
+- The WAN moved from the PowerLine pair to a direct cable.
+- The desktop's file share mount moved to a dedicated NAS account with access to one share, and the admin account's password rotated.
+- The desktop archive's regrowth traced to untrimmed blocks and old snapshots, and its root filesystem cut from 93G to 50G. [Case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib).
+- The game controller replaced, and a passthrough line that named a host port instead of the device fixed. [Architecture](architecture.md#usb-passthrough).
 - A nine-day vault sync outage traced to a NAS package update that left Tailscale without its kernel interface, fixed, and guarded by a boot task that waits for the address. [Case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days).
 - A sync client on the Mac mini traced, by a capture on the NAS, to a Local Network permission lost at a self-update. [Case study 33](case-studies.md#33-a-sync-client-that-never-sent-a-packet).
 - Security pass across the estate after a NAS advisory, a Proxmox kernel advisory for the NFS server and a gateway kernel fix: the NAS, the host to Proxmox VE 9.3, the containers, llm01, the editing VM, the lab device and the exit nodes, each checked afterwards. The gateway was already on a version past its fix, by auto-update. The exit nodes' automatic reboots proved.
@@ -56,19 +65,18 @@ Open faults, known gaps and next work, as of 28 November 2026. Listed in priorit
 
 ## Gateway roadmap
 
-1. Retire the old UniFi controller container, due since 13 November after a 30-day safety net: protected final archive, out of the backup pool, destroyed, its commented probe deleted.
-2. **Next:** deliver the WPA2-Enterprise profile to the Mac mini through Intune, with the server certificate trusted by an Intune profile. First find out whether a username-and-password profile prompts at first join. If it does, the done-when needs certificate authentication.
-3. A time-boxed WireGuard and Teleport lab, torn down afterwards.
-4. A syslog receiver for firewall and IPS logs.
-5. Open question: the block-to-gateway counter on each segmented network rises with no client on the VLAN. Most likely the gateway's own traffic, not proven.
-6. Name the two unidentified things the speakers try: a gateway service and a connection toward the main network. Needs the syslog receiver.
-7. Guest network loose ends: ping to the guest gateway fails, the guest zone's counters do not match the tests, and the wired guest port is untested.
+1. **Next:** deliver the WPA2-Enterprise profile to the Mac mini through Intune, with the server certificate trusted by an Intune profile. First find out whether a username-and-password profile prompts at first join. If it does, the done-when needs certificate authentication.
+2. A time-boxed WireGuard and Teleport lab, torn down afterwards.
+3. A syslog receiver for firewall and IPS logs.
+4. Open question: the block-to-gateway counter on each segmented network rises with no client on the VLAN. Most likely the gateway's own traffic, not proven.
+5. Name the two unidentified things the speakers try: a gateway service and a connection toward the main network. Needs the syslog receiver.
+6. Guest network loose ends: ping to the guest gateway fails, the guest zone's counters do not match the tests, and the wired guest port is untested.
 
 ## Monitoring and power
 
-1. Check the next work01 archive lands near the desktop's used space, not hundreds of GiB.
-2. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-3. Build or delete the dead SMART exporter job.
+1. Confirm the first offsite run after the scope fix: its result, and a version holding the container archives and no VM archives.
+2. Finish moving monitoring to the NAS, so it stops going dark with the host.
+3. Optional: test the full UPS shutdown path at a time the host would be off anyway.
 4. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
 5. An expected-downtime design for the dead-man's switch.
 6. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
@@ -79,8 +87,6 @@ Open faults, known gaps and next work, as of 28 November 2026. Listed in priorit
 - A passkey for the admin account, once the authentication methods policy is checked.
 - Windows LAPS through Intune for the lab device, which currently has no local admin route by design.
 - DMARC from `p=none` to quarantine, after fixing Proxmox's unaligned notification mail.
-- A dedicated least-privilege NAS account for the work desktop's file share mount.
-- A NAS-only DNS token for its certificate renewals. The Proxmox host already has its own.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.
 - Prove the connector policy's seven-day re-authentication, prove the admin block refusing live, and decide whether the connector's write scopes are wanted.
 - Decide the admin account's roles: keep Global Administrator as a recorded decision, or narrow it, with Global Administrator kept on the break-glass accounts. A passkey and an authentication strength for admin roles either way.
@@ -94,12 +100,6 @@ Open faults, known gaps and next work, as of 28 November 2026. Listed in priorit
 - Research whether a standard user's one-click override of a threat-intelligence block can be prevented. Record nothing until it is verified.
 - Lab device teardown in the correct order once all evidence is banked.
 
-## Infrastructure
-
-- Wake the Mac mini from sleep on demand through the NAS's wake command, with a whitelisted target, so services hosted on it can sleep overnight.
-- A cable run from the ISP router to replace the PowerLine link, if the household agrees. Two weeks of the gateway's outage and latency log is the evidence for asking.
-
 ## Repo
 
-- Publish the Terraform files from the retired infrastructure-as-code container, after a gitleaks pass, so that work has inspectable evidence.
 - Firewall policy, deny-test and Intune screenshots from the lab VLAN, taken on 15 October, to add with addresses and device names redacted.

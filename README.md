@@ -4,7 +4,7 @@ A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I
 
 This repo documents how it is built, what failed, how I diagnosed it, and what I changed as a result.
 
-Snapshot: 8 November 2026.
+Snapshot: 5 December 2026.
 
 ## What this demonstrates
 
@@ -15,10 +15,10 @@ Snapshot: 8 November 2026.
 | Endpoint security | Defender for Endpoint onboarded on Windows, macOS and Android, network protection in block mode, web content filtering in Edge and Firefox | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Data protection | Sensitivity label with encryption, DLP blocking external email, retention, eDiscovery content search | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Network edge | UniFi Cloud Gateway behind a shared ISP router, a live renumber of the whole estate, IPS in block mode, encrypted DNS upstream, zone-based firewall with segmented lab, untrusted-desktop, IoT and guest VLANs, WPA2-Enterprise with RADIUS-assigned VLANs, a scoped mDNS proxy, every allow and deny proved by test | [Networking](docs/networking.md) |
-| Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that keeps two VMs off one GPU | [Architecture](docs/architecture.md) |
+| Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that lets only one VM at a time hold the shared GPU | [Architecture](docs/architecture.md) |
 | Remote access | Tailscale with a four-zone least-privilege ACL, subnet router, self-hosted exit nodes, tailnet-wide DNS filtering | [Networking](docs/networking.md) |
 | Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on an independent drive, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup | [Monitoring and backups](docs/monitoring-and-backups.md) |
-| Troubleshooting | Thirty-three written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
+| Troubleshooting | Thirty-five written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
 
 ## Scope, stated plainly
 

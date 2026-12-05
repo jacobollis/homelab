@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  isp["Shared ISP router<br/>router mode, not mine"] -- "PowerLine pair<br/>100 Mbps cap" --> gw["UniFi Cloud Gateway Ultra"]
+  isp["Shared ISP router<br/>router mode, not mine"] -- "direct cable" --> gw["UniFi Cloud Gateway Ultra"]
   gw --> sw["USW-Flex-2.5G-8 switch"]
   sw -- "trunk: Default untagged,<br/>Lab and Untrusted tagged" --> pve["fulcrum-pve<br/>VLAN-aware bridge"]
   pve --> vms["Infrastructure guests<br/>Default network"]
@@ -29,13 +29,13 @@ flowchart LR
 | Setting | State | Why |
 |---|---|---|
 | UPnP | Off | Nothing should open ports on its own |
-| Intrusion prevention | On, Notify and Block, default categories, on the Default, Lab, Untrusted, IoT and Guest networks | The 1 Gbps IPS ceiling costs nothing behind a 100 Mbps WAN |
+| Intrusion prevention | On, Notify and Block, default categories, on the Default, Lab, Untrusted, IoT and Guest networks | The 1 Gbps IPS ceiling costs nothing behind this WAN line |
 | Encrypted DNS | DNS-over-HTTPS to my NextDNS profile, configured as a custom DNS stamp | LAN-only devices get the same filtering and rewrites as the tailnet |
 | Content filtering and ad blocking on the gateway | Off | NextDNS already filters. Two filters in series make every blocked-site ticket twice as hard to diagnose. |
 | IPv6 | Off | Prefix delegation needs modem mode, which is not available |
 | mDNS proxy | Custom: main and IoT networks only, one service only | On Auto it reflected every network's service announcements into the lab VLAN ([case study 16](case-studies.md#16-the-gateway-announced-the-estate-into-the-lab)). It was Off until the speakers needed it, then scoped as tightly as the app allows ([case study 18](case-studies.md#18-a-speaker-pair-behind-a-firewall-designed-from-a-capture)). |
 | Teleport (UniFi's brokered VPN) | Off | Found enabled. Tailscale is the only remote access path. |
-| Internet quality and outage logging | On by default | The evidence base for any request to replace the PowerLine link |
+| Internet quality and outage logging | On by default | A record of the ISP line's outages and latency |
 
 Proof the DNS change took effect: a lookup through the gateway returned an address that only a NextDNS rewrite knows, and the NextDNS test endpoint reported DoH with the gateway's device name.
 
@@ -45,9 +45,9 @@ I checked that Tailscale still makes direct connections through double NAT with 
 
 ### Known constraint: the WAN link
 
-The wired LAN reaches the ISP router over a PowerLine adapter pair that caps out at 100 Mbps. Internal 2.5G traffic is unaffected. Internet, exit-node and offsite backup traffic are all capped.
+Since November the gateway reaches the ISP router over a direct cable. Before that it ran over a PowerLine adapter pair that capped all WAN traffic at 100 Mbps. The line's own upload speed, about 28 Mbps, is the limit for exit-node and offsite backup traffic. Offsite backup uploaded at that rate on its first run over the cable, so the PowerLine cap had never been what limited it. Internal 2.5G traffic is unaffected either way.
 
-This shapes lab design. Windows Autopilot runs here have Windows updates turned off in the Enrollment Status Page, because a cumulative update over this link could exceed the ESP timeout and a timeout looks the same as a failed deployment.
+This shapes lab design. Windows Autopilot runs here have Windows updates turned off in the Enrollment Status Page, because a cumulative update over this line could exceed the ESP timeout and a timeout looks the same as a failed deployment.
 
 The fix is a cable run from the ISP router, which needs the household's agreement.
 
@@ -295,6 +295,6 @@ Two Tailscale behaviours that cost me time:
 - The tenant's custom domain uses Exchange Online. The registrar is separate from the authoritative DNS host, which is Cloudflare.
 - MX, SPF, autodiscover, DKIM (two selectors) and DMARC are published and verified from the receiving side: `spf=pass`, `dkim=pass` and `dmarc=pass` in the receiver's `Authentication-Results` header.
 - DMARC is at `p=none`, collecting aggregate reports. Moving to quarantine is blocked on one known sender: Proxmox sends notification mail from a subdomain that is not an authorised sender. With no `sp=` tag the subdomain inherits the parent policy, so quarantine would send every backup report to spam. That gets fixed first.
-- Certificate DNS challenges use separate API tokens per host where that is done. The Proxmox host has its own token, scoped to one zone with DNS edit and zone read. The NAS still shares an older token, which is on the roadmap.
+- Certificate DNS challenges use one API token per host. The Proxmox host and the NAS each have their own, scoped to one zone with DNS edit and zone read. The older shared token was deleted in November, and a call made with it afterwards failed.
 
 These records were missing for a while. See [case study 8](case-studies.md#8-a-mail-outage-found-by-someone-else).

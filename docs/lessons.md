@@ -345,3 +345,20 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **Read the running kernel at the start of a session, not the notes.** Unattended kernel installs plus a nightly power cycle change it with no record.
 - **DKMS builds an out-of-tree driver only for kernels installed after it.** Record which fallback kernel actually carries the driver.
 - **Tailscale auto-update is eventual, not prompt.** After a bulletin, push the update by hand and read `tailscale version`.
+
+## Agents, alert rules and passthrough
+
+- **Under a provider runtime, an agent's tool list is not its control surface.** Read the framework's own policy docs for that runtime before judging the list.
+- **A refusal counts when the docs or the code tie it to a policy, and a canary checked on disk confirms it.** I first called a documented refusal luck.
+- **A setting named after a tool may not reach the runtime that owns the tool.** Prove a disable by reading the tool list afterwards.
+- **A log can only audit what it records.** Make one call that should appear, and find it, before using the log as evidence.
+- **`launchctl bootout` stops a launch agent until the next login only.** `launchctl disable` survives logins, and `launchctl print-disabled` reads it back.
+- **Unit-test an alert rule with data that should and should not fire it.** Run the old rule through the test first. A failure there proves the test can see the fault.
+- **A parallel run of a new monitoring system is a free test of every rule.** Treat any difference in firing alerts as a finding, not noise.
+- **A UPS's runtime estimate depends on load.** Gate battery alerts on the on-battery flag.
+- **Pass a USB device to a VM by its ID, not by host port.** A port line hands the VM whatever is in that socket.
+- **Retiring a device includes deleting its passthrough lines from every VM.** Grep every VM's config for its ID.
+- **Prove a token revocation by using the token.** A token gone from the list is not proof. A failed call is.
+- **A thin disk keeps freed blocks until a trim reaches the host, and vzdump copies them.** Compare the host's allocation with `df` in the guest before reading archive growth as data growth.
+- **An offsite folder picker can show a parent ticked with a subfolder excluded.** Read what a backup version actually holds.
+- **A new Synology user's file share mount fails until the user signs in once.** "Disallow the user to change account password" does not clear the first-login flag, and the mount fails with `STATUS_PASSWORD_MUST_CHANGE`.

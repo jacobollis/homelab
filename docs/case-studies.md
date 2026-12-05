@@ -259,6 +259,8 @@ The cause was the gateway's mDNS proxy, set to Auto. On Auto it reflects every n
 
 **Lessons.** Read the guest's own used space before blaming the backup tool. On a compressed filesystem, plan backup space from `df`, not from the compression ratio vzdump shows. Before predicting a shortfall from a storage total, find out which limit that total is.
 
+**Since then.** By late November the archive had grown again, to 123 GiB, with 93G in use inside the VM. Two causes. First, the thin pool still held blocks the guest had freed. The host showed 25% of the 600 GB disk allocated, and one `fstrim` in the guest dropped that to 16%, although the trim timer was enabled and the mount used async discard. vzdump copies allocated blocks, used or not. Second, snapper's default limit of 50 snapshots on a rolling distribution held 35G of replaced package versions. I cut the limit to 10, moved 14G of game mods to the library disk by copy, compare, then delete, and trimmed again. The root filesystem went from 93G to 50G, and the host's allocation to 9%. The next archive's size is still to be read. The `df` lesson above holds only after a trim: compare the host's allocation with `df` in the guest before reading archive growth as data growth.
+
 ## 20. A guest network that needed no custom rules
 
 **Goal.** A guest WiFi network that reaches the internet and nothing else, with no guest able to reach another, on the gateway's own guest zone.
@@ -511,3 +513,37 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **The same morning.** Firefox on the same Mac could not reach the Proxmox host's LAN address, while Safari and Terminal could. Its Local Network switch read on. Switching it off, quitting Firefox and switching it on fixed it. Two apps on one Mac with a broken grant in one morning, by two different routes. The cause is not known, and it is an open item.
 
 **Lesson.** Capture on the server before blaming the network. Zero packets means the client never sent. After any app update on a Mac, check its Local Network permission before testing the path, and treat a switch that reads on as unproven until the app itself connects.
+
+## 34. An agent's deny list that did not cover its runtime
+
+**Context.** In November I set up a personal AI agent, OpenClaw, on the Mac mini. It runs in its own standard macOS user with no admin rights, I message it from my phone, and beyond replying to me its only outside access is reading one mailbox. Its tool policy denies whole groups of tools, the file system group among them. Under its first model provider I proved that policy by asking for a denied tool and reading the refusal. Then I moved it to a ChatGPT subscription, which runs every turn through OpenAI's own coding-agent runtime, Codex.
+
+**Symptom.** After the switch I asked the agent for its exact tool list. OpenClaw's tools were gone. In their place were the runtime's own, among them `apply_patch`, a file editor, although the policy denied the file system group.
+
+**The first test.** I asked it to write a canary file, run a shell command and fetch a page. All three were refused, and a search of disk found no canary. The write failed with "No usable execution environment is available". I recorded that as luck: a missing environment that an update could supply, not a policy. The agent's log had no line for any of these calls, so it could not settle the question either. I stopped the agent's service and disabled it. Stopping alone would have lasted until the next login, since it is a per-user launch agent. I read the disabled state back.
+
+**What settled it.** OpenClaw's own documentation for that runtime. Any deny entry outside the runtime's audited list of safe denials puts every turn on a restricted surface, with no execution environment. The runtime's tools stay in the list but cannot run. So the refusal I had called luck was the documented control.
+
+**The second test.** I wrote the pass rule down before testing. If `apply_patch` was gone, or still listed and refused with no environment, the agent went back on. If a canary reached the disk, it stayed off and moved back to the first provider. I also turned off OpenClaw's own `apply_patch` setting. The tool stayed in the list, so that setting governs OpenClaw's tool, not the runtime's. The canary write was refused with the same message, and a search found no file. The agent went back on.
+
+**What I keep.** At least one group entry in the deny list. A list holding only the audited names would put turns back on the full surface, with an execution environment. After any change of runtime, provider or model, I read the tool list again and test each risky class with a request whose result I can check on disk.
+
+**Still open.** The fallback to a second provider when the subscription hits a usage limit is configured and not yet seen working. A multi-step mail task is not yet tested.
+
+**Lessons.** Under a provider runtime, an agent's tool list is not its control surface. Read the framework's own policy docs before judging it. A refusal counts when the docs tie it to a policy and a canary on disk confirms it. A log can only audit what it records.
+
+## 35. Two alert rules that fired on the wrong event
+
+**Context.** I am moving Prometheus, Alertmanager and blackbox_exporter from the monitoring container to the NAS, so monitoring stops going dark with the host, which is off most nights. The new stack runs in parallel with the old one, its alerts sent nowhere, until it proves itself. The move is still in progress and will get its own write-up.
+
+**Symptom.** Comparing the alerts firing on both systems, the new one showed `NvmeDriveVanished` for all three NVMe drives. The old one showed nothing.
+
+**Cause.** The rule kept drives present now and absent five minutes earlier. In PromQL, `A unless B` keeps what is in A, and A was the drives present now. So it fired when a drive appeared and never when one vanished. On the old system every drive had been present for months, so it stayed quiet and looked healthy. The new system had five minutes of history and saw every drive appear at once.
+
+**Test before the fix.** promtool, at the version the existing server runs, unit-tests a rule against made-up series. Two cases: one drive appearing, one vanishing. The old rule fired for the new drive and missed the vanished one, which proved the test could see the fault. The corrected rule also requires the host's exporter to be up, so a dead exporter does not read as every drive vanishing. It passed both cases. I applied it on both systems, and both then showed only the watchdog.
+
+**The second rule pair.** The alert history on both systems held `UpsLowBattery` and `UpsRuntimeLow`, while the UPS read on mains. Under the lab's peak load the UPS's runtime estimate falls below its own low threshold, and it raises its low-battery flag while still on mains. NUT's shutdown acts only on battery and low battery together, so the host shutdown was never at risk. The alerts were wrong. Both now also require the on-battery flag. A three-case test failed the old rules on mains under load and passed the new ones. Applied on both systems.
+
+**What this corrects.** My monitoring notes say every new alert is proved by making it fire. That proves the alert path. Neither of these rules had been tested against data that should and should not fire it.
+
+**Lessons.** Unit-test an alert rule with data that should and should not fire it, and run the old rule through the test first. A parallel run of a new monitoring system is a free test of every rule: treat any difference in firing alerts as a finding, not noise.
