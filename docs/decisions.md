@@ -231,3 +231,15 @@ Rocky 8.10 is the last 8.x release and gets security updates until May 2029. The
 ## The personal agent keeps a group entry in its deny list
 
 Under its current model runtime, OpenClaw puts every turn on a restricted surface with no execution environment when the deny list holds an entry outside the runtime's audited set. A deny list of audited names only would put turns back on the full surface. So at least one group entry stays, whatever else changes. [Case study 34](case-studies.md#34-an-agents-deny-list-that-did-not-cover-its-runtime).
+
+## Monitoring moved to the NAS, not to a VPS
+
+The host powers off most nights, so monitoring inside it went dark every night. A small VPS would give an outside view, but most of the data comes from inside the house, and Healthchecks.io already watches from outside. The NAS runs around the clock on its own UPS and sits on a different failure domain from the host. [Case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches).
+
+## Guest updates run from a script on the host, not from an agent
+
+The weekly guest updates are scripted on the host, with every step logged, rather than run by an AI agent with root. A script does the same thing every week and can be read in full. The desktop and the Intune lab device stay out: one runs a rolling distribution with community packages, and the other takes its updates from Intune. [Case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade).
+
+## The travel laptop runs Ubuntu, not Linux Mint
+
+Intune enrols only Ubuntu LTS and RHEL on Linux, and my Conditional Access policy needs a compliant device for Office 365 on Linux. A Mint laptop could not reach the tenant's mail. [M365 labs](m365-endpoint-labs.md#linux-ubuntu-2404-on-a-physical-laptop).

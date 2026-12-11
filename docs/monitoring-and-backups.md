@@ -2,18 +2,20 @@
 
 ## Monitoring design
 
-The monitoring stack lives in mon01, a container on a different physical drive from the host OS. If the host's main drive fails, the thing that should tell me about it keeps running long enough to do so.
+Since December 2026 the monitoring stack runs on the NAS, off the host it watches ([case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches)). The NAS runs around the clock on its own UPS. Until then it lived in mon01, a container on its own drive inside the host. That survived a failed host drive but went dark whenever the host was off, which is most nights. mon01 is kept for rollback until a seven-day soak ends in mid-December.
 
 | Component | Role |
 |---|---|
-| Prometheus | Scrapes the host, the Proxmox API, the NAS, llm01, the GPU exporter and the UPS exporter |
-| Alertmanager | Routes alerts to a Telegram bot |
+| Prometheus | Scrapes the host, the Proxmox API, the NAS, llm01, the GPU exporter and the UPS exporter. Listens on the NAS's loopback only |
+| Alertmanager | Routes alerts to a Telegram bot. The NAS firewall admits its port from the Proxmox host alone |
 | blackbox_exporter | HTTP, TLS and ICMP probes |
+| Proxmox exporter | Guest and storage state from the Proxmox API |
+| Grafana | One dashboard behind the NAS's reverse proxy, with a read-only viewer account |
 | Healthchecks.io | Two external dead-man's switches |
 
-All binaries are installed by hand under one service account, with their own systemd units. No distribution package and no Docker. Prometheus reloads with SIGHUP through a systemd drop-in. Alertmanager has no reload action in its unit, so it is reloaded with `systemctl kill -s HUP` and the journal is checked for a successful config load.
+The containers run in Synology's Container Manager, pinned to the versions mon01 ran. Data lives in named volumes, because the share's access control refused writes by the containers' user. Rule edits reload with SIGHUP. The two main config files are bind-mounted as single files, so after editing either I restart that container and read the file inside it: an in-place edit replaces the file, and the container keeps the old one.
 
-36 rules in 14 groups: proof-and-watchdog, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage, certificates, NVMe bus drops, NVMe kernel errors and gateway.
+37 rules in 15 groups: proof-and-watchdog, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage, certificates, NVMe bus drops, NVMe kernel errors, gateway and silences.
 
 Every new alert is proved before I rely on it: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December a rule is also unit-tested with promtool against data that should and should not fire it. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)).
 
@@ -48,9 +50,9 @@ Proved by pointing `absent()` at a series name that does not exist. Firing and r
 
 ### Gateway
 
-A blackbox ICMP probe pings the gateway, and `GatewayDown` fires after two minutes. The probe needed `CAP_NET_RAW`: blackbox runs as an unprivileged user in an unprivileged container whose ping group range excludes it. A systemd drop-in grants the capability to that one service, rather than widening the container's sysctl.
+A blackbox ICMP probe pings the gateway, and `GatewayDown` fires after two minutes. The probe needs `CAP_NET_RAW`. In mon01 a systemd drop-in granted it to that one service, rather than widening the container's sysctl. On the NAS, blackbox runs with every other capability dropped and a read-only root filesystem.
 
-A dead gateway also cuts mon01's way to Telegram, so that alert only arrives once the gateway is back. The external Healthchecks watchdog is the out-of-band signal for that case.
+A dead gateway also cuts the NAS's way to Telegram, so that alert only arrives once the gateway is back. The external Healthchecks watchdog is the out-of-band signal for that case.
 
 ### UPS
 
@@ -67,9 +69,15 @@ blackbox_exporter probes the task manager, Khoj, Open WebUI and Ollama over HTTP
 ### Dead-man's switches
 
 - Alertmanager pings a Healthchecks.io check every minute through a dedicated watchdog route. If the monitoring stack dies, the pings stop and Healthchecks alerts.
-- The NAS runs a scheduled task every minute that requests the Proxmox web UI and pings a second check. It tests the real service, not ICMP.
+- The NAS runs a scheduled task every minute that requests the Proxmox web UI and pings a second check. It tests the real service, not ICMP. It still reads the nightly power-off as an outage.
 
 Healthchecks checks are rotated without a gap: create the new check, repoint the config, confirm it goes green, then delete the old one.
+
+### Planned downtime
+
+The host powers off most nights, and every host and guest alert used to fire each time. Ten scrape jobs for the host and its guests carry a `domain: pve` label. At a clean shutdown a unit on the host posts a silence on that label to Alertmanager, and at boot it expires it. The unit is ordered after the guest service, so the silence lands before any guest stops and lifts only after they have started. A crash or a power loss posts no silence, so those still alert. A rule fires if a silence outlives the boot by 30 minutes. The gateway, the NAS certificate and the watchdog carry no label, so the silence cannot hide them.
+
+Proved three ways: a crash (the host's exporter stopped, the alert fired and was not suppressed), a stuck silence (the rule fired at 31 minutes) and a real overnight power-off (8 alerts suppressed, the watchdog the only one active, the silence expired at boot).
 
 ### Backup coverage check
 
@@ -83,11 +91,12 @@ During the renumber, `Llm01Down` fired while llm01 was running. The Proxmox expo
 
 Listed so they are not mistaken for coverage:
 
-- **Planned downtime.** The host powers off overnight, and the NAS dead-man's switch cannot tell that from an outage. Muting it would trade a false positive for a blind spot. An expected-downtime design is still to do.
+- **The NAS's own host check.** The scheduled request to the Proxmox UI and the host heartbeat check still read the nightly power-off as an outage. Muting them would trade a false positive for a blind spot. To decide after the soak.
+- **Thin-pool usage.** Three rules for pool data and metadata use read metrics that do not exist, so they have never fired, here or on mon01. I found it while building the dashboard, by querying each metric before using it. A host collector is planned after the soak. Until then the dashboard shows pool usage from the Proxmox API.
+- **Backup age per guest** is not collected. The coverage check above finds a missing guest, not a stale archive.
 - **Mail flow.** Nothing alerts if the tenant domain stops receiving mail.
-- **The monitoring container depends on the host.** It sits on its own drive, but it goes dark whenever the host is off, which is most nights. A move to the NAS is in progress, running in parallel with the current stack and not yet relied on.
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
-- **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). The monitoring container cannot reach the NAS's tailnet address, by design, so a sync check needs another vantage point. Until then I read each device's last-seen time on the NAS weekly.
+- **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). No check is built yet. Until then I read each device's last-seen time on the NAS weekly.
 
 ## Backups
 

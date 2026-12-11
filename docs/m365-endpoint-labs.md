@@ -24,6 +24,7 @@ Every lab follows the same pattern: record the state as found, change one thing,
 | Update ring | Complete |
 | Web content filtering, Edge and Firefox | Complete |
 | RHEL 10 enrolment, custom compliance, Conditional Access | Complete, VM since deleted |
+| Ubuntu 24.04 enrolment on a physical laptop, Linux compliance widened from RHEL | Complete, except the Conditional Access block on this device, not evidenced |
 | Remediations | Complete |
 | Separate admin account, daily account with no admin roles | Complete |
 | Purview: sensitivity label, DLP, retention, eDiscovery | Complete except the retention label, published but not yet applied to a file |
@@ -242,6 +243,19 @@ A RHEL 10.2 VM with LUKS2 full-disk encryption, enrolled through the Microsoft I
 CA001 was extended to Linux, and both the allow path and a block path (firewalld stopped, error 530002 in Edge) are evidenced in the sign-in log.
 
 The VM was deleted after the lab, with its Intune and Entra records removed first.
+
+## Linux: Ubuntu 24.04 on a physical laptop
+
+A gifted ThinkPad, rebuilt as the laptop I carry instead of the MacBook, on Ubuntu Desktop 24.04 LTS and enrolled through the Microsoft Intune app. The second Linux enrolment in the tenant, and the first on physical hardware.
+
+- **Why Ubuntu, not Mint.** Intune enrols only Ubuntu LTS and RHEL on GNOME, and CA001 requires a compliant device for Office 365 on Linux, so a Mint laptop could not reach the tenant's mail. 24.04 over 26.04 as the better-tested Intune path.
+- **Encryption took three installs.** The installer's default is no encryption, and its ZFS-with-encryption option uses ZFS's own encryption, which Intune's check does not count: it recognises dm-crypt only. The third install used LVM on LUKS2, confirmed with `lsblk -f` before anything else went on.
+- **Policy widened from RHEL to Ubuntu.** `Linux Default` gained an Ubuntu 24.04 row in Allowed Distributions, with the RHEL row kept. Matching one row is enough: the agent reported the RHEL row empty and compliant.
+- **Custom compliance rewritten for ufw.** The old rule required firewalld, which Ubuntu does not use. The discovery script runs in the user's context, so it cannot run `ufw status`, which needs root. The new script passes the firewall when the ufw service is active and ufw's config file reads enabled, or when firewalld is active, so one script serves both distributions. It checks configuration, not the live ruleset. I tested it on the laptop in both ufw states before uploading it, and kept the old script unassigned for rollback.
+- **Installer read before running.** Microsoft's Linux page points to a sample installer script. I read it first: the production channel by default, Microsoft's repository scoped by `signed-by`, and deletions limited to duplicate repository files.
+- **PAM differs from RHEL.** On Ubuntu the app appended `pam_intune.so` to four PAM files as `optional`, where on RHEL it went in as `auth sufficient`. As `optional` it cannot change whether a login succeeds. I backed up `/etc/pam.d` first and diffed it afterwards.
+- **Compliance.** The first check failed on the password, as on RHEL, because the agent measures the real password. After a change to one meeting the policy, the device read Compliant. The agent's log shows each setting: distribution, encryption, the five password settings and the custom script's raw output, which the service evaluates. The OS now enforces the same password rule through pwquality, proved by `pwscore` rejecting a short password.
+- **Conditional Access.** Allow path: Outlook on the web loaded in Edge on the laptop. With the firewall off the device read Not compliant, and Compliant again once it was back on. I did not capture a refusal in Edge or the sign-in log entries, so the block on this device is not evidenced. The RHEL lab's block path is.
 
 ## Remediations
 

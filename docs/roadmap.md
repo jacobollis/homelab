@@ -1,16 +1,21 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 5 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 11 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- Monitoring moved to the NAS, off the host it watches: a parallel run, a firewall that filtered nothing given its first rule, a shutdown silence that tells the nightly power-off from an outage, and the cutover proved. The soak runs to mid-December. [Case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches).
+- Weekly guest updates scripted on the host, after the first run killed its own upgrade, SELinux blocked the editing VM and the second run found a lock held by a VM. [Case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade).
+- A share holding the monitoring secrets found readable by three accounts, one of them a forgotten account from a destroyed VM, and closed. [Case study 38](case-studies.md#38-monitoring-secrets-readable-by-three-share-accounts).
+- Storage rebalanced: the desktop and both test VMs moved off the overcommitted pool after a metadata check, and the desktop and llm01 cut to 32 GB. [Architecture](architecture.md#rebalanced-in-december).
+- A physical Ubuntu 24.04 laptop enrolled in Intune, with the Linux compliance policy and its custom script widened from RHEL to Ubuntu. [M365 labs](m365-endpoint-labs.md#linux-ubuntu-2404-on-a-physical-laptop).
 - An agent's deny list found not to cover its new model runtime: the agent stopped, then cleared against the framework's documented control with a canary checked on disk. [Case study 34](case-studies.md#34-an-agents-deny-list-that-did-not-cover-its-runtime).
 - Two alert rules found firing on the wrong event during a parallel run, and fixed on both systems after promtool unit tests. [Case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event).
 - The old UniFi controller container retired, with two protected final archives.
 - One DNS token per host for certificate renewals. The NAS got its own, and the old shared token was deleted and proved dead.
 - The dead SMART exporter job deleted. Every scrape target reads up.
 - The WAN moved from the PowerLine pair to a direct cable.
-- The desktop's file share mount moved to a dedicated NAS account with access to one share, and the admin account's password rotated.
+- The desktop's file share mount moved to a dedicated NAS account with access to one share, and the admin account's password rotated. Correction: in December that account was found able to read a second share through a group grant ([case study 38](case-studies.md#38-monitoring-secrets-readable-by-three-share-accounts)).
 - The desktop archive's regrowth traced to untrimmed blocks and old snapshots, and its root filesystem cut from 93G to 50G. [Case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib).
 - The game controller replaced, and a passthrough line that named a host port instead of the device fixed. [Architecture](architecture.md#usb-passthrough).
 - A nine-day vault sync outage traced to a NAS package update that left Tailscale without its kernel interface, fixed, and guarded by a boot task that waits for the address. [Case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days).
@@ -75,12 +80,14 @@ Open faults, known gaps and next work, as of 5 December 2026. Listed in priority
 ## Monitoring and power
 
 1. Confirm the first offsite run after the scope fix: its result, and a version holding the container archives and no VM archives.
-2. Finish moving monitoring to the NAS, so it stops going dark with the host.
-3. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-4. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
-5. An expected-downtime design for the dead-man's switch.
-6. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
-7. A check that alerts when vault sync stops, from a vantage point that can reach the NAS's tailnet address.
+2. Finish the monitoring move: the seven-day soak, then the old container archived, protected and destroyed.
+3. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
+4. Decide how the NAS's own host check and the host heartbeat learn that the nightly power-off is planned.
+5. Optional: test the full UPS shutdown path at a time the host would be off anyway.
+6. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
+7. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
+8. A check that alerts when vault sync stops.
+9. Prove the update script's version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper.
 
 ## Security hardening
 
@@ -99,6 +106,7 @@ Open faults, known gaps and next work, as of 5 December 2026. Listed in priority
 - Sensitivity label: open the protected file in Word desktop as an outside identity to evidence the refusal.
 - Research whether a standard user's one-click override of a threat-intelligence block can be prevented. Record nothing until it is verified.
 - Lab device teardown in the correct order once all evidence is banked.
+- Capture the Conditional Access block on the Ubuntu laptop in the sign-in log.
 
 ## Repo
 

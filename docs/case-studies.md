@@ -259,7 +259,7 @@ The cause was the gateway's mDNS proxy, set to Auto. On Auto it reflects every n
 
 **Lessons.** Read the guest's own used space before blaming the backup tool. On a compressed filesystem, plan backup space from `df`, not from the compression ratio vzdump shows. Before predicting a shortfall from a storage total, find out which limit that total is.
 
-**Since then.** By late November the archive had grown again, to 123 GiB, with 93G in use inside the VM. Two causes. First, the thin pool still held blocks the guest had freed. The host showed 25% of the 600 GB disk allocated, and one `fstrim` in the guest dropped that to 16%, although the trim timer was enabled and the mount used async discard. vzdump copies allocated blocks, used or not. Second, snapper's default limit of 50 snapshots on a rolling distribution held 35G of replaced package versions. I cut the limit to 10, moved 14G of game mods to the library disk by copy, compare, then delete, and trimmed again. The root filesystem went from 93G to 50G, and the host's allocation to 9%. The next archive's size is still to be read. The `df` lesson above holds only after a trim: compare the host's allocation with `df` in the guest before reading archive growth as data growth.
+**Since then.** By late November the archive had grown again, to 123 GiB, with 93G in use inside the VM. Two causes. First, the thin pool still held blocks the guest had freed. The host showed 25% of the 600 GB disk allocated, and one `fstrim` in the guest dropped that to 16%, although the trim timer was enabled and the mount used async discard. vzdump copies allocated blocks, used or not. Second, snapper's default limit of 50 snapshots on a rolling distribution held 35G of replaced package versions. I cut the limit to 10, moved 14G of game mods to the library disk by copy, compare, then delete, and trimmed again. The root filesystem went from 93G to 50G, and the host's allocation to 9%. The archives taken after the clean-up read 47 to 48 GB, and the first one after the disk moved to another pool 44.9 GiB, in the range expected. The `df` lesson above holds only after a trim: compare the host's allocation with `df` in the guest before reading archive growth as data growth.
 
 ## 20. A guest network that needed no custom rules
 
@@ -487,7 +487,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 - The traded-in Mac mini was still listed as a device on the NAS. Removed.
 - Four sync conflict copies appeared once sync resumed. I compared size, hash and the lines each side lacked before deleting them. They were the stale side.
 
-**The next update.** On 15 November the next Tailscale package updated cleanly, with the interface holding its address straight away. One clean result does not prove the cause is gone, since it was never found. After every update on the NAS I read the interface and the sync status, not `tailscale ping`.
+**The next update.** On 15 November the next Tailscale package updated cleanly, with the interface holding its address straight away. One clean result does not prove the cause is gone, since it was never found. After every update on the NAS I read the interface and the sync status, not `tailscale ping`. The update in December was the second clean one in a row.
 
 **Still open.** Nothing alerted for nine days. The monitoring container cannot reach the NAS's tailnet address, by design, since no grant lets one infrastructure node reach another. A sync check needs another vantage point. Until I choose one, I read each device's last-seen time during the weekly NAS check.
 
@@ -547,3 +547,55 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **What this corrects.** My monitoring notes say every new alert is proved by making it fire. That proves the alert path. Neither of these rules had been tested against data that should and should not fire it.
 
 **Lessons.** Unit-test an alert rule with data that should and should not fire it, and run the old rule through the test first. A parallel run of a new monitoring system is a free test of every rule: treat any difference in firing alerts as a finding, not noise.
+
+## 36. Moving monitoring off the host it watches
+
+**Context.** Monitoring lived in mon01, a container on its own drive inside the host. That survived a failed host drive, but the host powers off most nights, so monitoring went dark with it, and the NAS's dead-man's switch read every night as an outage. I moved the stack to the NAS, which runs around the clock on its own UPS. A small VPS was the other option. Most of the data comes from inside the house, and Healthchecks.io already gives the outside view, so the NAS won.
+
+**Parallel run.** The same versions as mon01, in Container Manager, with an Alertmanager that sent nothing. Three containers crash-looped at first start. blackbox could not read its config, because dropping every capability also drops root's right to read a file it does not own. Prometheus could not write its data, because the share's access control refused the containers' user, so the data moved to named volumes. The Proxmox exporter needed a writable temporary folder on its read-only filesystem. Gate 1 ran 24 hours: the alerts firing matched mon01's. The NAS's history held seven more, and the host's boot list put every one inside the night it was off, with mon01 off too.
+
+**What the move exposed.** DSM's firewall read enabled and held no rules, so it filtered nothing. Prometheus and Alertmanager have no authentication, so any LAN client, or any tailnet member through the subnet route, could read every metric or post a silence that muted every alert. Prometheus now listens on loopback, and the firewall admits Alertmanager's port from the Proxmox host alone. The deny rule was first saved as Allow. Only the negative test, from a machine I had proved could reach the port beforehand, caught it.
+
+**Teaching it about the nightly power-off.** Ten scrape jobs for the host and its guests carry a `domain: pve` label. At a clean shutdown a unit on the host posts a silence on that label, and at boot it expires it. It is ordered after the guest service, so the silence lands before any guest stops. A crash or a power loss posts nothing, so those still alert. A rule fires if a silence outlives the boot by 30 minutes. Two rules aggregate the label away, `absent()` and `count by`, so they carry it as a rule label, with promtool tests run against the old rules first. The label edit itself reloaded successfully and changed nothing. The config is bind-mounted as a single file, and an in-place edit writes a new file the container never sees. A restart, and a read of the file inside the container, fixed it.
+
+**Gate 2.** A crash: the host's exporter stopped, and the alert fired unsuppressed. A stuck silence: the rule fired at 31 minutes. A real night: the silence was posted at shutdown, 8 alerts were suppressed with only the watchdog active, and the silence expired at boot 23 hours later.
+
+**Cutover.** The live Alertmanager config holds the Telegram token. A plain copy over the existing file would have kept that file's mode and left the token readable to other share users, so it went across with its permissions kept. mon01 boots with the host every morning, so stopping its services would have brought them back the next day and doubled every alert. They were disabled. A test rule that always fires proved the new path: the firing and resolved messages reached Telegram, and the Healthchecks watchdog stayed green with mon01 silent.
+
+**Found afterwards.** Building a storage row on the dashboard, I queried each metric before using it. Three thin-pool rules read metrics that do not exist. They had never fired, on mon01 or the NAS. No alert covers pool usage yet. That is listed as a gap, with a host collector planned after the soak.
+
+**Still open.** A seven-day soak to mid-December, then mon01 is archived and destroyed. The NAS's own host check and the host heartbeat still read the nightly power-off as an outage. Alert links point at Prometheus's loopback address.
+
+**Lessons.** A parallel run across a planned power-off differs by design. Match the differences to the boot list before calling the gate. A successful reload proves the parse, not the change. Read the change back. Query a metric before trusting the rule that names it. Test a deny rule from a source proved to reach the port first.
+
+## 37. An update script that killed its own upgrade
+
+**Context.** Updating the guests by hand took an hour or two every Saturday. I chose one script on the host over handing an agent root: the containers through `pct exec`, the VMs through the QEMU guest agent, the four VMs that share the RTX 5080 started, updated and shut down one at a time under the GPU lock, Windows through the Windows Update Agent API. The desktop, on a rolling distribution with community packages, and the Intune lab device, on its update ring, stay out of it.
+
+**Before the first run.** The first dry run failed on a real VM. The script expected a process ID from the guest agent, and with the timeout I had set, the agent waits and returns the finished result. The offline test had passed because its mock was written around the same wrong belief. The dry run also found a VM in a suspended state, which still holds the GPU. The GPU lock treats any state but stopped as holding the card, and the script now uses that rule too.
+
+**First run: the agent killed its own upgrade.** llm01's upgrade included the guest agent. Its install script restarted the agent, and systemd stopped everything in the agent's process group, the package run that had started it included. The package log showed a start with no end, and `dpkg --audit` showed a new kernel unpacked and not configured: no initramfs, no GPU driver build. `dpkg --configure -a` over SSH finished it. The driver built for the new kernel, and the GPU answered after the reboot. Each package transaction now runs as its own systemd unit inside the guest, polled from the host, and a reboot waits for `dpkg --audit` to print nothing.
+
+**First run: SELinux on the editing VM.** The agent there may not run the package manager. I recommended an SELinux boolean whose name read as "let the agent run unconfined". It covers only programs carrying one particular label, and the denial came back with it on. The fix is one root-owned wrapper with fixed actions and no free input, carrying that label. It lives outside the freeze-hook folders that hold the same label, because the agent runs everything in those at every snapshot.
+
+**Second run.** llm01 went through the new unit path for real. The editing VM's package manager could not resolve its mirror 35 seconds after a cold start, and the script reported it and left the VM running. The next run then said another run held the lock while none was running. `fuser` named the editing VM's QEMU process: it had inherited the lock's file descriptor when the script started it. With the VM started by hand and given two minutes, it then updated through its wrapper, and the editing software opened afterwards. Both Windows VMs failed with exit code 255, and the agent's message was thrown away by my own logging. One pass had run for over 10 minutes when a single failed status call ended it.
+
+**Version 6.** The first command after a start is retried for up to two minutes, because an agent answers ping before it can run anything. A poll survives five minutes of missed replies. Agent errors reach the log. VMs start without the lock's descriptor, and the editing VM's wrapper waits for its mirror to resolve. Both Windows VMs then installed the December security update and finished clean.
+
+**Not yet shown.** Version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper with its reboot and GPU check.
+
+**Lessons.** A tool that runs commands through a service it may upgrade must run them outside that service. A mock tests your assumptions, not the platform: run a dry run against the real system first. An SELinux boolean's name is not its scope, and the denial after the change is the proof. An agent that answers ping is not a guest that is ready.
+
+## 38. Monitoring secrets readable by three share accounts
+
+**Context.** Before the NAS became the alert path, I checked who could read the share holding the monitoring stack. It holds the Telegram bot token, the Proxmox exporter's API token and Grafana's secrets.
+
+**Finding.** Three accounts could read it, through the default users group: the disabled guest account, the desktop's file share account, and an account that appeared in none of my records. The desktop sits on the Untrusted VLAN, which is allowed SMB to the NAS. My notes said the desktop's account had no access beyond its one share. That was the ticked boxes, not the effective permissions.
+
+**The unknown account.** Read and write on the documents share, and every application allowed, the NAS's admin portal included. The connection log held its logins, and every one on the visible page came from the gaming VM I destroyed in October, the newest the day before. It was that VM's old mount account. Its only client no longer existed, so I deleted it rather than disabling it. The NAS prints dates month first, and I first read the account's password-change date as February rather than August, so I checked the log's dates against a known event before relying on them.
+
+**Change.** No Access set on each of the other two accounts, not on the group. In DSM, No Access overrides every other grant, and the group holds my admin account too. The desktop's account also had its own home folder, now No Access. Reopened, the permissions held.
+
+**What this corrects.** The roadmap entry of 5 December described the desktop's account as having access to one share. It also had read access to a second.
+
+**Lessons.** Read a share's effective permissions per user, not the ticked boxes. A service account outlives the machine it served: when retiring a machine, list the accounts it used on other systems. Check a log's date format against a known date before reading one.

@@ -233,7 +233,7 @@ After that, a time-boxed VPN lab that ends with every server turned off.
 
 ## Host firewalling
 
-llm01 runs ufw with default deny inbound. Ollama's port is allowed only on the Tailscale interface and from two named LAN hosts, the monitoring container and the Khoj container. The exporters are allowed from the monitoring container only. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
+llm01 runs ufw with default deny inbound. Ollama's port is allowed only on the Tailscale interface and from named LAN hosts: the NAS, which runs monitoring since December, the Khoj container, and the old monitoring container until it is retired. The exporters are allowed from the monitoring container only. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
 
 Rules are by source address. During the renumber I added each consumer's new-address rule before it moved and deleted the old one afterwards.
 

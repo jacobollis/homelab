@@ -71,14 +71,20 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 
 | Drive | Pool | Holds |
 |---|---|---|
-| 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, work01, win11-ap01 |
-| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | mon01, tasks01, khoj01, chat01 |
+| 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
+| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | work01, the two test VMs, mon01, tasks01, khoj01, chat01 |
 | 1 TB NVMe | `edit-nvme` thin pool | edit01 |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
-- `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected, and I check real usage with `lvs` rather than assuming headroom.
+- `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected. Its volume group has no free space, so the pool cannot autoextend, and I watch data and metadata use with `lvs` rather than assuming headroom.
 - One M.2 slot is empty on purpose. Populating it takes PCIe lanes from the 5070 Ti slot.
-- The monitoring container sits on a different physical drive from the host OS, so a host drive failure does not take the monitoring down with it.
+- Monitoring runs on the NAS since December, off the host entirely ([monitoring](monitoring-and-backups.md#monitoring-design)).
+
+### Rebalanced in December
+
+`local-lvm` held the desktop and both test VMs and was overcommitted on paper, with no room left in its volume group. `gaming-nvme`, the same drive model, sat at 1%. Before moving anything I read the pool layout. LVM had given the larger pool 2 MiB chunks and a small metadata volume, which read 11% full at 1% data. That was fixed overhead, not a pool near its limit, and `thin_metadata_size` agreed. I set a gate to stop moving at 50% metadata.
+
+Each VM moved stopped, with its EFI disk and TPM state, and kept every disk option. Afterwards `local-lvm` read about 6% and `gaming-nvme` about 32% data and 19% metadata. Both Windows VMs booted with their virtual TPM intact, and the desktop's first backup from the new pool was 44.9 GiB, as expected. The lab device and llm01 stayed where they were. The same pass cut the desktop and llm01 from 64 to 32 GB of RAM. Only one of the four VMs that share the RTX 5080 runs at a time, so cutting several of them lowers peak use by one VM's cut, not the sum.
 
 A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-verified Windows 11, Ubuntu, SystemRescue and Proxmox installers.
 
@@ -97,7 +103,7 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 
 | Name | Role |
 |---|---|
-| mon01 | Prometheus, Alertmanager and blackbox_exporter. Hand-installed binaries under one service account, no Docker. etckeeper versions its `/etc`. |
+| mon01 | The old monitoring container. Its Prometheus, Alertmanager and exporters are disabled since monitoring moved to the NAS in December, and it is kept for rollback until the soak ends. |
 | tasks01 | Vikunja task manager |
 | khoj01 | Khoj, a self-hosted search and chat over my Obsidian vault. Chat runs on llm01 over the LAN. Search embeddings run locally in the container. |
 | chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. Open WebUI is pinned to a release tag and updated as a deliberate change, after a container backup and a cold copy of its database. A text-to-speech sidecar in the same compose stack reads answers aloud in Norwegian for listening practice. It publishes no port, so only Open WebUI can reach it, and it runs on CPU, leaving llm01's VRAM alone. |
@@ -119,6 +125,8 @@ Final backup archives of destroyed guests are kept and protected from pruning.
 Synology DS1525+.
 
 - Backup target for Proxmox, and source for the nightly offsite copy.
+- Runs the monitoring stack in Container Manager since December 2026 ([monitoring](monitoring-and-backups.md#monitoring-design)).
+- DSM's firewall read enabled and held no rules, so it filtered nothing. Its first rules, in December, admit Alertmanager's port from the Proxmox host alone. The gateway's zones remain the main network control in front of the NAS.
 - Tailscale subnet router for the home LAN. It is not an exit node.
 - On its own UPS over USB, with DSM's UPS support enabled.
 - NFS exports are scoped to the single client address that uses each one.

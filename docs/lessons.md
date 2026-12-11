@@ -362,3 +362,30 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **A thin disk keeps freed blocks until a trim reaches the host, and vzdump copies them.** Compare the host's allocation with `df` in the guest before reading archive growth as data growth.
 - **An offsite folder picker can show a parent ticked with a subfolder excluded.** Read what a backup version actually holds.
 - **A new Synology user's file share mount fails until the user signs in once.** "Disallow the user to change account password" does not clear the first-login flag, and the mount fails with `STATUS_PASSWORD_MUST_CHANGE`.
+
+## Monitoring on the NAS, guest updates and share permissions
+
+- **A parallel run across a planned power-off differs by design.** Match each extra alert to the boot list before calling the gate. Alerts that stayed silent through the same window are evidence too.
+- **A DSM firewall that reads enabled can filter nothing.** Read each interface's rules and its no-match action.
+- **An unauthenticated Alertmanager lets anyone who can reach it mute every alert.** Bind what you can to loopback and allow the rest from named sources only.
+- **An in-place edit of a single-file bind mount leaves the container on the old file.** `sed -i` writes a new file. Restart the container and read the file inside it.
+- **A successful reload proves the parse, not the change.** Read the change back: the new label in a query, the new rule in the API.
+- **An alert expression that aggregates drops the labels a silence matches on.** `absent()` and `count by` keep only what they name. Give those rules the label as a rule label, and unit-test it.
+- **Order a shutdown hook against what it guards.** systemd stops units in the reverse of start order, so a unit ordered after the guest service runs its stop step before any guest stops.
+- **Copy a secrets file over an existing one with its permissions kept.** A plain copy keeps the destination's mode.
+- **Retire a service on a guest that boots daily with `disable --now`, never `stop`.** A stopped service comes back at the next boot.
+- **Query a metric before trusting the rule that names it.** A rule over a missing metric never fires and never errors.
+- **Read a share's effective permissions per user, not the ticked boxes.** Group grants apply silently. In DSM, set No Access per user, never on a group that holds an admin.
+- **A service account outlives the machine it served.** When retiring a machine, list the accounts it used on other systems.
+- **A tool that runs commands through a service it may upgrade must run them outside that service.** An upgrade started by the QEMU guest agent died when it restarted the agent. Run each transaction as its own systemd unit and poll it.
+- **Gate a reboot on `dpkg --audit` printing nothing.** An interrupted upgrade can leave a kernel installed with no initramfs and no driver build.
+- **A mock tests your assumptions, not the platform.** Run a dry run against the real system before first use, and read what it exercised.
+- **An SELinux boolean's name is not its scope.** Read which types it covers, then prove it with the call that failed.
+- **Give a confined agent one labelled wrapper with fixed actions, not a wider policy.** Keep it out of folders the agent runs at every freeze.
+- **A guest agent that answers ping is not a guest that is ready.** Retry the first real command after a start, and wait for what the job needs inside the guest.
+- **A file descriptor held for a lock passes to every process started while it is open.** Close it for anything long-lived the script starts. `fuser -v` names the holder.
+- **Keep the platform's error text in the log.** Two failures logged only an exit code because my own wrapper threw the message away.
+- **LVM sizes a large thin pool's chunk to keep its metadata small.** High metadata use on a nearly empty pool can be fixed overhead. Read the chunk size and run `thin_metadata_size` before reading it as a pool near its limit.
+- **Under a mutex, cutting several VMs' RAM lowers peak use by one VM's cut, not the sum.**
+- **Intune's Linux encryption check counts dm-crypt only.** On Ubuntu, pick LVM with encryption, not ZFS with encryption.
+- **Never put a shell prompt inside a command block.** In PowerShell, `PS C:\>` runs `Get-Process` and redirects to a file named after the next word.
