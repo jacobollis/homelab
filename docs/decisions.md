@@ -243,3 +243,7 @@ The weekly guest updates are scripted on the host, with every step logged, rathe
 ## The travel laptop runs Ubuntu, not Linux Mint
 
 Intune enrols only Ubuntu LTS and RHEL on Linux, and my Conditional Access policy needs a compliant device for Office 365 on Linux. A Mint laptop could not reach the tenant's mail. [M365 labs](m365-endpoint-labs.md#linux-ubuntu-2404-on-a-physical-laptop).
+
+## Host alerts and backup reports go to email
+
+Telegram was offered for the host's backup reports and declined. I read my mail first thing each morning and Telegram about two hours later, which is too late to act on a failed overnight backup. The monitoring stack's alerts stay on Telegram. [Case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).

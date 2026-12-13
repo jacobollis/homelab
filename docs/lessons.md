@@ -389,3 +389,14 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **Under a mutex, cutting several VMs' RAM lowers peak use by one VM's cut, not the sum.**
 - **Intune's Linux encryption check counts dm-crypt only.** On Ubuntu, pick LVM with encryption, not ZFS with encryption.
 - **Never put a shell prompt inside a command block.** In PowerShell, `PS C:\>` runs `Get-Process` and redirects to a file named after the next word.
+
+## Host mail and backup filters
+
+- **When mail goes silent, read the MTA log first.** Postfix logged the cause of every bounce in one line. Check the unit name before reading the journal.
+- **Compare the resolver you use with a public one.** An empty answer through the gateway and a full one from a public resolver put the fault in the filter, not the domain.
+- **A beta security filter can break one record type for some domains.** Test a new filtering setting against MX, TXT and HTTPS records before relying on it. An allowlist may not override it.
+- **A home IP cannot deliver mail directly.** Residential ranges sit on a policy blocklist that does not expire. Use a provider's submission service.
+- **Proxmox's Postfix has no SASL modules until `libsasl2-modules` is installed.**
+- **A submission token belongs to one address.** Rewrite every sender on the host to it, not only Proxmox's own.
+- **Tie the delivered copy to the log line.** A queue ID that matches a header in the received message proves which message arrived.
+- **Prove a backup filter by what the next version holds.** The dialog and the saved setting both looked right while the filter matched nothing.

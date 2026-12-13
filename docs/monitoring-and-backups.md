@@ -94,7 +94,7 @@ Listed so they are not mistaken for coverage:
 - **The NAS's own host check.** The scheduled request to the Proxmox UI and the host heartbeat check still read the nightly power-off as an outage. Muting them would trade a false positive for a blind spot. To decide after the soak.
 - **Thin-pool usage.** Three rules for pool data and metadata use read metrics that do not exist, so they have never fired, here or on mon01. I found it while building the dashboard, by querying each metric before using it. A host collector is planned after the soak. Until then the dashboard shows pool usage from the Proxmox API.
 - **Backup age per guest** is not collected. The coverage check above finds a missing guest, not a stale archive.
-- **Mail flow.** Nothing alerts if the tenant domain stops receiving mail.
+- **Mail flow.** Nothing alerts if the tenant domain stops receiving mail, or if the host's reports stop arriving. The host's reports bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
 - **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). No check is built yet. Until then I read each device's last-seen time on the NAS weekly.
 
@@ -105,14 +105,14 @@ Listed so they are not mistaken for coverage:
 | nightly-lxc | 01:00 | Every container in the `nightly-lxc` pool | 7 daily, 4 weekly |
 | work01 | 01:30 | work01, system disk only | 2 daily, 1 weekly |
 | weekly-llm01 | Sunday 00:00 | llm01, about 130 GB per archive | 2 weekly |
-| Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the container archives. VM archives stay on the NAS | Nightly incrementals |
+| Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the guest archives. A filter meant to keep VM archives on the NAS never matched, and its replacement is not yet proved ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)) | Nightly incrementals |
 
 Design points:
 
 - **Scope by pool membership, not a list of IDs.** Adding a container to the pool is the single act that brings it into scope. Enumerated lists go stale the day a new guest is built. The coverage check above enforces this.
 - **`repeat-missed 1` on every job.** With the host off overnight, a clock-scheduled backup would simply never run. A missed run now fires once soon after the next boot. Verified after an overnight power-off.
 - **zstd compression** on every job. All jobs finish before the 02:00 offsite run.
-- **Read what an offsite version holds, not the folder picker.** In November the offsite task's folder dialog showed the backup share fully ticked while its archive folder was unticked beneath it, so no guest archive had gone offsite since an unknown date. Backup Explorer showed it. The folder is back in scope with a file filter that keeps VM archives on the NAS by decision, so losing the NAS would lose those. The first full run after the fix is not yet confirmed.
+- **Read what an offsite version holds, not the folder picker.** In November the offsite task's folder dialog showed the backup share fully ticked while its archive folder was unticked beneath it, so no guest archive had gone offsite since an unknown date. Backup Explorer showed it. The folder is back in scope. The file filter I added to keep VM archives on the NAS never matched, so they have gone offsite every night since ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)).
 - **Container backups use a local tmpdir.** In stop mode to the NAS share, tar runs as the container's mapped UID and cannot write its temp file there.
 - **The NFS export is scoped to the host's address.** The renumber sweep found that moving the host without a new export rule would have broken every backup. A manual backup over the new export was one of the renumber's verify gates.
 - **work01's game library disk has no backup, by design.** The games can be downloaded again from the store. The disk carries Proxmox's `backup=0` flag, so the archive holds the system disk only. See [case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib).

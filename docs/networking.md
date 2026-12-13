@@ -287,6 +287,7 @@ Two Tailscale behaviours that cost me time:
 
 - NextDNS is set as the tailnet's global nameserver over DNS-over-HTTPS, and the gateway forwards LAN queries to the same profile over DoH. Blocklist HaGeZi Pro++, plus threat intelligence, cryptojacking and disguised-tracker blocking.
 - NextDNS rewrites give internal names to the Proxmox and NAS web interfaces. The public DNS zone holds no record for any private address.
+- NextDNS's beta DNS Payload Delivery setting is off. It blocked MX answers for my small mail domains, which broke the host's mail for two months, and an allowlist did not override it ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - On Android, Defender for Endpoint's web protection runs as a local VPN, and Android allows one active VPN. I turned Defender's web protection off by app configuration so Tailscale can run, and NextDNS is the compensating web filter.
 - An active exit node changes the DNS path. I check exit-node state before diagnosing any DNS problem.
 
@@ -294,7 +295,7 @@ Two Tailscale behaviours that cost me time:
 
 - The tenant's custom domain uses Exchange Online. The registrar is separate from the authoritative DNS host, which is Cloudflare.
 - MX, SPF, autodiscover, DKIM (two selectors) and DMARC are published and verified from the receiving side: `spf=pass`, `dkim=pass` and `dmarc=pass` in the receiver's `Authentication-Results` header.
-- DMARC is at `p=none`, collecting aggregate reports. Moving to quarantine is blocked on one known sender: Proxmox sends notification mail from a subdomain that is not an authorised sender. With no `sp=` tag the subdomain inherits the parent policy, so quarantine would send every backup report to spam. That gets fixed first.
+- DMARC is at `p=none`, collecting aggregate reports. Proxmox used to send notification mail from an unauthorised subdomain, which blocked a move to quarantine. Since December the host sends through a mail provider's submission service from another domain ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)), so quarantine waits only on the reports.
 - Certificate DNS challenges use one API token per host. The Proxmox host and the NAS each have their own, scoped to one zone with DNS edit and zone read. The older shared token was deleted in November, and a call made with it afterwards failed.
 
 These records were missing for a while. See [case study 8](case-studies.md#8-a-mail-outage-found-by-someone-else).

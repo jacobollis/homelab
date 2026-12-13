@@ -1,9 +1,11 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 11 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 13 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- Host mail found bouncing for two months, traced to a beta DNS filter and then a residential IP listing, and fixed with authenticated submission. [Case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).
+- A backup filter found never matching, so the VM archives had gone offsite after all. Replaced, proof owed. [Case study 40](case-studies.md#40-a-backup-filter-that-never-matched).
 - Monitoring moved to the NAS, off the host it watches: a parallel run, a firewall that filtered nothing given its first rule, a shutdown silence that tells the nightly power-off from an outage, and the cutover proved. The soak runs to mid-December. [Case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches).
 - Weekly guest updates scripted on the host, after the first run killed its own upgrade, SELinux blocked the editing VM and the second run found a lock held by a VM. [Case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade).
 - A share holding the monitoring secrets found readable by three accounts, one of them a forgotten account from a destroyed VM, and closed. [Case study 38](case-studies.md#38-monitoring-secrets-readable-by-three-share-accounts).
@@ -79,21 +81,22 @@ Open faults, known gaps and next work, as of 11 December 2026. Listed in priorit
 
 ## Monitoring and power
 
-1. Confirm the first offsite run after the scope fix: its result, and a version holding the container archives and no VM archives.
-2. Finish the monitoring move: the seven-day soak, then the old container archived, protected and destroyed.
-3. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
-4. Decide how the NAS's own host check and the host heartbeat learn that the nightly power-off is planned.
-5. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-6. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
-7. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
-8. A check that alerts when vault sync stops.
-9. Prove the update script's version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper.
+1. Prove the new offsite filter: a nightly version well under an hour with no VM archive in it.
+2. Confirm a real backup report arrives through the new mail path after the next boot.
+3. Finish the monitoring move: the seven-day soak, then the old container archived, protected and destroyed.
+4. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
+5. Decide how the NAS's own host check and the host heartbeat learn that the nightly power-off is planned.
+6. Optional: test the full UPS shutdown path at a time the host would be off anyway.
+7. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
+8. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
+9. A check that alerts when vault sync stops.
+10. Prove the update script's version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper.
 
 ## Security hardening
 
 - A passkey for the admin account, once the authentication methods policy is checked.
 - Windows LAPS through Intune for the lab device, which currently has no local admin route by design.
-- DMARC from `p=none` to quarantine, after fixing Proxmox's unaligned notification mail.
+- DMARC from `p=none` to quarantine, once the aggregate reports show every legitimate sender passing. Proxmox no longer sends from the tenant domain.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.
 - Prove the connector policy's seven-day re-authentication, prove the admin block refusing live, and decide whether the connector's write scopes are wanted.
 - Decide the admin account's roles: keep Global Administrator as a recorded decision, or narrow it, with Global Administrator kept on the break-glass accounts. A passkey and an authentication strength for admin roles either way.

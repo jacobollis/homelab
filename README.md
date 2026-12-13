@@ -4,7 +4,7 @@ A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I
 
 This repo documents how it is built, what failed, how I diagnosed it, and what I changed as a result.
 
-Snapshot: 11 December 2026.
+Snapshot: 13 December 2026.
 
 ## What this demonstrates
 
@@ -18,7 +18,7 @@ Snapshot: 11 December 2026.
 | Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that lets only one VM at a time hold the shared GPU | [Architecture](docs/architecture.md) |
 | Remote access | Tailscale with a four-zone least-privilege ACL, subnet router, self-hosted exit nodes, tailnet-wide DNS filtering | [Networking](docs/networking.md) |
 | Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on the NAS, off the host they watch, a shutdown silence that tells the nightly power-off from an outage, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup | [Monitoring and backups](docs/monitoring-and-backups.md) |
-| Troubleshooting | Thirty-eight written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
+| Troubleshooting | Forty written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
 
 ## Scope, stated plainly
 

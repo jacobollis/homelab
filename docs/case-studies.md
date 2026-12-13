@@ -580,7 +580,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **Second run.** llm01 went through the new unit path for real. The editing VM's package manager could not resolve its mirror 35 seconds after a cold start, and the script reported it and left the VM running. The next run then said another run held the lock while none was running. `fuser` named the editing VM's QEMU process: it had inherited the lock's file descriptor when the script started it. With the VM started by hand and given two minutes, it then updated through its wrapper, and the editing software opened afterwards. Both Windows VMs failed with exit code 255, and the agent's message was thrown away by my own logging. One pass had run for over 10 minutes when a single failed status call ended it.
 
-**Version 6.** The first command after a start is retried for up to two minutes, because an agent answers ping before it can run anything. A poll survives five minutes of missed replies. Agent errors reach the log. VMs start without the lock's descriptor, and the editing VM's wrapper waits for its mirror to resolve. Both Windows VMs then installed the December security update and finished clean.
+**Version 6.** The first command after a start is retried for up to two minutes, because an agent answers ping before it can run anything. A poll survives five minutes of missed replies. Agent errors reach the log. VMs start without the lock's descriptor. A second version of the editing VM's wrapper waits for its mirror to resolve. It was written that day and installed two days later. Both Windows VMs then installed the December security update and finished clean.
 
 **Not yet shown.** Version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper with its reboot and GPU check.
 
@@ -599,3 +599,35 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **What this corrects.** The roadmap entry of 5 December described the desktop's account as having access to one share. It also had read access to a second.
 
 **Lessons.** Read a share's effective permissions per user, not the ticked boxes. A service account outlives the machine it served: when retiring a machine, list the accounts it used on other systems. Check a log's date format against a known date before reading one.
+
+## 39. Host mail that bounced for two months
+
+**Context.** The Proxmox host emails a report after every backup run, success or failure. Mail is the alert channel I read first each morning. In December I noticed I had not seen a host email in months.
+
+**Symptom.** The host's journal showed nothing for the unit I asked for, because on this host Postfix runs as `postfix.service`. The mail log was clear in one line per message: every notification bounced with `dsn=5.4.4`, because Postfix found no MX record for the recipient's domain. The last report that arrived was in October.
+
+**Isolating DNS.** `dig MX` through the gateway returned NOERROR with no answer for both of my mail domains, while a large provider's MX came through. NextDNS's public resolver answered both. So the fault sat in my NextDNS profile, not in the domains. Its raw DNS logs named it: the MX queries were "Blocked by DNS Payload Delivery", a beta security setting. Allowlisting the domains did not override it. Turning the setting off did.
+
+**The first fix that failed.** With DNS working, the receiving provider deferred the host's mail because the sender's subdomain had no records. I tried relaying through Exchange Online with a certificate connector. The TLS handshake succeeded, and Exchange refused at the recipient stage: the home IP sits in my ISP's residential range on the Spamhaus PBL. That is a policy listing of the whole range. It does not expire, so waiting would not help. I deleted the connector, since it trusted any certificate for the tenant's domain.
+
+**The fix.** Authenticated submission to my mail provider over port 587, with a token made for one address. Postfix needed `libsasl2-modules` before it could log in at all. The provider accepts only the address the token belongs to, so every sender on the host is rewritten to it, which covers cron mail and bounces too. IPv4 only, since the network has no IPv6.
+
+**Proof.** A notification test logged `status=sent` with a queue ID. The message arrived with SPF, DKIM and DMARC passing, and its submission ID header equalled the queue ID Postfix logged, which proves the message that arrived was the one sent. A side effect: the host no longer sends from the tenant domain, so moving that domain's DMARC policy to quarantine no longer waits on it.
+
+**Not yet shown.** A real backup report after the next boot, sent through the new path.
+
+**Lessons.** When mail goes silent, read the MTA log first, then ask the resolver directly and compare it with a public one. A beta security filter can break one record type for some domains. A home IP cannot deliver mail directly: use a provider's submission service.
+
+## 40. A backup filter that never matched
+
+**Context.** In November I found the offsite backup had stopped carrying guest archives, and fixed it with the archive folder back in scope and a file filter excluding VM archives, `*.vma.zst`, to keep them on the NAS by decision. I published that here as the state of things.
+
+**Finding.** The first run after the change took 45 hours and added 759.7 GB, and the nightly runs after it took 2.5 to 3.5 hours, far more than container archives need. Backup Explorer on a December version listed VM archives. The File Filters dialog showed an empty list, which first read as a setting that was never saved. The task's config file held the pattern all along. It had simply never matched anything. I do not know why the extension pattern failed.
+
+**Result.** The VM archives have gone offsite every night since 28 November. That is more protection than I chose, at the cost of hours of upload on a 28 Mbps line each night and about 3 TB of the storage box's 5 TB. I am keeping what has gone up, by decision: the box is flat-priced and has room.
+
+**Change.** A name pattern, `vzdump-qemu-*`, added and read back from the config file. The proof is the next version: a run well under an hour, a few GB added, and no VM archive in Backup Explorer. If it still carries one, the VM jobs move to their own storage outside the offsite task's scope.
+
+**What this corrects.** The monitoring and backups page and the roadmap said VM archives stay on the NAS. They did not.
+
+**Lessons.** Prove a backup filter by what the next version holds, not by the dialog or the saved setting. Prefer a name pattern you can read in the file over an extension pattern.
