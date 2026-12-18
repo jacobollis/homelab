@@ -400,3 +400,23 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **A submission token belongs to one address.** Rewrite every sender on the host to it, not only Proxmox's own.
 - **Tie the delivered copy to the log line.** A queue ID that matches a header in the received message proves which message arrived.
 - **Prove a backup filter by what the next version holds.** The dialog and the saved setting both looked right while the filter matched nothing.
+
+## Scheduled jobs, retirements and resolvers
+
+- **A scheduled job needs a report it cannot skip.** Send it from an exit trap set before the lock and the first check.
+- **A missed systemd timer fires straight after boot.** Put any delay in the service, and in a unit file write each `$` as `$$`. Prove the quoting with a throwaway unit that echoes the values.
+- **Start a scheduled job's service by hand before enabling its timer.**
+- **Let an automatic job delete only what it made, after it has succeeded.**
+- **Lift a maintenance silence when the alerts it covers have cleared, not when the host is back.**
+- **`ALERTS` holds pending alerts as well as firing ones.** Filter on `alertstate="firing"`.
+- **Read the receiver's history for what was sent.** A subquery with a one-minute step missed most of it.
+- **Before destroying a guest, grep every script for its ID.** Purge cleans pools and jobs, not scripts.
+- **Build a one-off command from the job that already works.**
+- **Stop a dead-man's switch's sender before pausing its check.** A ping resumes a paused check.
+- **Read the host's resolver, not the setting you recorded.** After any renumber, read `/etc/resolv.conf` on every static host.
+- **A second per-container DNS workaround means the host is wrong.**
+- **After changing a probe's target, read `probe_success` for the new target.**
+- **A container keeps the `resolv.conf` it started with.** Restart it after a host DNS change and read the file inside.
+- **Ask for the NS records before querying a nameserver.** An empty answer from a server that is not authoritative proves nothing.
+- **A test in the first second after a container starts proves nothing.** Wait for the service before reading a failure.
+- **Treat a date-only value as a calendar day.** Read as UTC midnight, it lands a day early west of UTC.

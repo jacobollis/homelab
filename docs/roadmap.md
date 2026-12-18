@@ -1,9 +1,13 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 13 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 18 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- The old monitoring container retired after an 11-night soak, and the host dead-man's switch retired with it. The soak found the overnight silence lifting too early. [Case study 42](case-studies.md#42-retiring-the-old-monitoring-container).
+- Guest updates on a weekly timer, with a mailed report from every run and the first new kernel through the editing VM's wrapper. [Case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
+- The NAS found resolving through the ISP router for at least two months, and moved to the gateway. [Case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months).
+- The home services moved onto private HTTPS names with a wildcard certificate and a landing page, and a read-only status feed built for two phone widgets. [Networking](networking.md#private-names-for-home-services), [monitoring](monitoring-and-backups.md#status-feed-and-phone-widgets).
 - Host mail found bouncing for two months, traced to a beta DNS filter and then a residential IP listing, and fixed with authenticated submission. [Case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).
 - A backup filter found never matching, so the VM archives had gone offsite after all. Replaced, proof owed. [Case study 40](case-studies.md#40-a-backup-filter-that-never-matched).
 - Monitoring moved to the NAS, off the host it watches: a parallel run, a firewall that filtered nothing given its first rule, a shutdown silence that tells the nightly power-off from an outage, and the cutover proved. The soak runs to mid-December. [Case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches).
@@ -82,15 +86,16 @@ Open faults, known gaps and next work, as of 13 December 2026. Listed in priorit
 ## Monitoring and power
 
 1. Prove the new offsite filter: a nightly version well under an hour with no VM archive in it.
-2. Confirm a real backup report arrives through the new mail path after the next boot.
-3. Finish the monitoring move: the seven-day soak, then the old container archived, protected and destroyed.
-4. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
-5. Decide how the NAS's own host check and the host heartbeat learn that the nightly power-off is planned.
-6. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-7. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
-8. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
-9. A check that alerts when vault sync stops.
-10. Prove the update script's version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper.
+2. Lift the overnight silence only once no host alert is firing, capped, unit-tested against a mock first.
+3. The update script's first scheduled run, on 19 December.
+4. Read one backup report through the new mail path. The update script's reports already arrive by it.
+5. Restart the NAS's other containers onto the new resolver, then remove the per-container DNS workarounds.
+6. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
+7. A certificate probe for the wildcard on the private names, and a probe on the status feed.
+8. Optional: test the full UPS shutdown path at a time the host would be off anyway.
+9. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
+10. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
+11. A check that alerts when vault sync stops.
 
 ## Security hardening
 

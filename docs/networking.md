@@ -286,10 +286,22 @@ Two Tailscale behaviours that cost me time:
 ## DNS
 
 - NextDNS is set as the tailnet's global nameserver over DNS-over-HTTPS, and the gateway forwards LAN queries to the same profile over DoH. Blocklist HaGeZi Pro++, plus threat intelligence, cryptojacking and disguised-tracker blocking.
-- NextDNS rewrites give internal names to the Proxmox and NAS web interfaces. The public DNS zone holds no record for any private address.
+- NextDNS rewrites give internal names to the Proxmox and NAS web interfaces and the home services. The public DNS zone holds no record for any private address.
+- Every static host's resolver is read, not assumed. The NAS sent its lookups to the ISP router for at least two months while my records said the gateway ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
 - NextDNS's beta DNS Payload Delivery setting is off. It blocked MX answers for my small mail domains, which broke the host's mail for two months, and an allowlist did not override it ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - On Android, Defender for Endpoint's web protection runs as a local VPN, and Android allows one active VPN. I turned Defender's web protection off by app configuration so Tailscale can run, and NextDNS is the compensating web filter.
 - An active exit node changes the DNS path. I check exit-node state before diagnosing any DNS problem.
+
+## Private names for home services
+
+Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy.
+
+- **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop cannot load them, which fits its zone allowing only file sharing to the NAS.
+- **One wildcard certificate, from Let's Encrypt through acme.sh in DNS alias mode.** The personal domain's challenge name is a CNAME into the tenant domain's Cloudflare zone, so the NAS's existing one-zone token answers the challenge and nothing changes at the registrar at renewal. Staging first, then production. It went to DSM as a second certificate with its own name. I proved the default certificate untouched by reading what DSM's admin port served afterwards.
+- **A lookup that proved nothing.** My first check of the challenge record, asked of the registrar's usual nameserver, returned nothing. The domain sits on the registrar's premium DNS, with other nameservers. Ask for the NS records before querying a nameserver.
+- **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. Khoj's setting guards only its Django admin, not its API. Each backend still answers on its own address, the fallback when the NAS is down.
+- **The landing page** is Homepage, pinned by digest, bound to the NAS's loopback, with its allowed-host check on and no Docker socket.
+- **Still owed:** a certificate probe for the wildcard, so its expiry alerts like the others.
 
 ## Mail and DNS hosting for the tenant domain
 

@@ -2,7 +2,7 @@
 
 ## Monitoring design
 
-Since December 2026 the monitoring stack runs on the NAS, off the host it watches ([case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches)). The NAS runs around the clock on its own UPS. Until then it lived in mon01, a container on its own drive inside the host. That survived a failed host drive but went dark whenever the host was off, which is most nights. mon01 is kept for rollback until a seven-day soak ends in mid-December.
+Since December 2026 the monitoring stack runs on the NAS, off the host it watches ([case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches)). The NAS runs around the clock on its own UPS. Until then it lived in mon01, a container on its own drive inside the host. That survived a failed host drive but went dark whenever the host was off, which is most nights. The soak passed on 17 December, and mon01 was destroyed with a protected final archive ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
 
 | Component | Role |
 |---|---|
@@ -10,8 +10,9 @@ Since December 2026 the monitoring stack runs on the NAS, off the host it watche
 | Alertmanager | Routes alerts to a Telegram bot. The NAS firewall admits its port from the Proxmox host alone |
 | blackbox_exporter | HTTP, TLS and ICMP probes |
 | Proxmox exporter | Guest and storage state from the Proxmox API |
-| Grafana | One dashboard behind the NAS's reverse proxy, with a read-only viewer account |
-| Healthchecks.io | Two external dead-man's switches |
+| Grafana | One dashboard behind the NAS's reverse proxy on a private name, with a read-only viewer account |
+| Healthchecks.io | An external dead-man's switch on the alert path |
+| Status feed | A read-only summary for phone widgets (below) |
 
 The containers run in Synology's Container Manager, pinned to the versions mon01 ran. Data lives in named volumes, because the share's access control refused writes by the containers' user. Rule edits reload with SIGHUP. The two main config files are bind-mounted as single files, so after editing either I restart that container and read the file inside it: an in-place edit replaces the file, and the container keeps the old one.
 
@@ -69,7 +70,7 @@ blackbox_exporter probes the task manager, Khoj, Open WebUI and Ollama over HTTP
 ### Dead-man's switches
 
 - Alertmanager pings a Healthchecks.io check every minute through a dedicated watchdog route. If the monitoring stack dies, the pings stop and Healthchecks alerts.
-- The NAS runs a scheduled task every minute that requests the Proxmox web UI and pings a second check. It tests the real service, not ICMP. It still reads the nightly power-off as an outage.
+- Until December the NAS also ran a scheduled task every minute that requested the Proxmox web UI and pinged a second check. It read every nightly power-off as an outage. It is retired, not taught about planned downtime: it ran on the NAS, inside the alert path's own failure domain, and the host exporter's down alert covers a host outage while honouring the shutdown silence ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
 
 Healthchecks checks are rotated without a gap: create the new check, repoint the config, confirm it goes green, then delete the old one.
 
@@ -78,6 +79,19 @@ Healthchecks checks are rotated without a gap: create the new check, repoint the
 The host powers off most nights, and every host and guest alert used to fire each time. Ten scrape jobs for the host and its guests carry a `domain: pve` label. At a clean shutdown a unit on the host posts a silence on that label to Alertmanager, and at boot it expires it. The unit is ordered after the guest service, so the silence lands before any guest stops and lifts only after they have started. A crash or a power loss posts no silence, so those still alert. A rule fires if a silence outlives the boot by 30 minutes. The gateway, the NAS certificate and the watchdog carry no label, so the silence cannot hide them.
 
 Proved three ways: a crash (the host's exporter stopped, the alert fired and was not suppressed), a stuck silence (the rule fired at 31 minutes) and a real overnight power-off (8 alerts suppressed, the watchdog the only one active, the silence expired at boot).
+
+One flaw, found in the soak. The silence lifts about 40 seconds after boot, while the application probes still fail, so alerts that fired under it overnight are sent and resolve a few minutes later. Four of eleven boots did this. The fix is to lift the silence only once no host alert is firing, with a cap ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
+
+### Status feed and phone widgets
+
+A Claude widget on my phone can fetch only HTTPS on port 443 from hosts I list, and can hold no token. So it cannot ask Prometheus, which listens on loopback, Alertmanager behind the firewall, Grafana or Healthchecks.io. One read-only feed on the NAS answers for all of them.
+
+- Standard-library Python in its own container: read-only root, every capability dropped, an unprivileged user, no new privileges, listening on loopback only.
+- It reads Prometheus and Alertmanager on loopback and returns a verdict (all good, N firing, asleep, host down, no data), seven areas, the firing alerts, storage use, and due dates from the certificate probes plus a small hand-kept file. Addresses in alert text are masked. It holds no credential.
+- The NAS's reverse proxy publishes it on the NAS's own name on 443, reachable from the LAN and the tailnet, not the internet.
+- Tested against a mock Prometheus and Alertmanager in four cases before install: healthy, one alert firing, the host asleep under its silence, and both servers unreachable.
+
+Two widgets read it: a status ring with one segment per area, and an expiries calendar. Faults on the way: the first build served the feed on another port and the widget's own checker refused it. The expiries widget read date-only values as UTC midnight and showed them a day early west of UTC, caught under test before the widget was created. A widget only appears in the phone's list after its artifact is opened in the Claude app there and its access approved.
 
 ### Backup coverage check
 
@@ -91,7 +105,8 @@ During the renumber, `Llm01Down` fired while llm01 was running. The Proxmox expo
 
 Listed so they are not mistaken for coverage:
 
-- **The NAS's own host check.** The scheduled request to the Proxmox UI and the host heartbeat check still read the nightly power-off as an outage. Muting them would trade a false positive for a blind spot. To decide after the soak.
+- **False alerts at boot.** The overnight silence lifts before the guests' apps answer ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)). Fix planned.
+- **The status feed.** Nothing watches it. If it stops, the widgets show no data, which is the only signal.
 - **Thin-pool usage.** Three rules for pool data and metadata use read metrics that do not exist, so they have never fired, here or on mon01. I found it while building the dashboard, by querying each metric before using it. A host collector is planned after the soak. Until then the dashboard shows pool usage from the Proxmox API.
 - **Backup age per guest** is not collected. The coverage check above finds a missing guest, not a stale archive.
 - **Mail flow.** Nothing alerts if the tenant domain stops receiving mail, or if the host's reports stop arriving. The host's reports bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).

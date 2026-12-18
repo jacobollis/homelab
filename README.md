@@ -4,7 +4,7 @@ A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I
 
 This repo documents how it is built, what failed, how I diagnosed it, and what I changed as a result.
 
-Snapshot: 13 December 2026.
+Snapshot: 18 December 2026.
 
 ## What this demonstrates
 
@@ -17,8 +17,8 @@ Snapshot: 13 December 2026.
 | Network edge | UniFi Cloud Gateway behind a shared ISP router, a live renumber of the whole estate, IPS in block mode, encrypted DNS upstream, zone-based firewall with segmented lab, untrusted-desktop, IoT and guest VLANs, WPA2-Enterprise with RADIUS-assigned VLANs, a scoped mDNS proxy, every allow and deny proved by test | [Networking](docs/networking.md) |
 | Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that lets only one VM at a time hold the shared GPU | [Architecture](docs/architecture.md) |
 | Remote access | Tailscale with a four-zone least-privilege ACL, subnet router, self-hosted exit nodes, tailnet-wide DNS filtering | [Networking](docs/networking.md) |
-| Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on the NAS, off the host they watch, a shutdown silence that tells the nightly power-off from an outage, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup | [Monitoring and backups](docs/monitoring-and-backups.md) |
-| Troubleshooting | Forty written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
+| Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on the NAS, off the host they watch, a shutdown silence that tells the nightly power-off from an outage, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup, a read-only status feed for phone widgets, weekly guest updates on a timer with a mailed report | [Monitoring and backups](docs/monitoring-and-backups.md) |
+| Troubleshooting | Forty-three written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
 
 ## Scope, stated plainly
 
@@ -42,7 +42,7 @@ flowchart LR
     other["tasks01, khoj01, chat01 LXCs"]
   end
   sw --> host
-  sw --> nas["Synology NAS<br/>backups, subnet router,<br/>monitoring stack"]
+  sw --> nas["Synology NAS<br/>backups, subnet router,<br/>monitoring stack, reverse proxy"]
   ups["UPS with NUT"] -.-> host
   nas -- "Hyper Backup" --> offsite["Offsite storage box"]
   nas -- "alerts" --> phone["Telegram"]

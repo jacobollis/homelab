@@ -12,7 +12,7 @@
 | Uplink | Aquantia AQC113 10G, negotiating 2.5G with the switch. The bridge on it is VLAN-aware, so guests can be tagged onto any VLAN the switch port trunks. The onboard Intel I226-V is dead from a known firmware issue on this board family. |
 | Power | CyberPower UPS on USB, read by NUT. The host shuts down cleanly at 20 minutes of runtime or 30 percent charge. See [Power](#power). |
 | Web UI certificate | Let's Encrypt, issued and renewed by Proxmox's built-in ACME client through a DNS challenge, with a DNS token scoped to one zone. See [case study 10](case-studies.md#10-two-certificate-probes-that-could-not-fail-loudly). |
-| Config tracking | etckeeper versions `/etc` on the monitoring container. It is not installed on the host. An earlier version of this repo said otherwise, which was wrong. |
+| Config tracking | etckeeper versioned `/etc` on the old monitoring container until it was destroyed in December. It is not installed on the host. An earlier version of this repo said otherwise, which was wrong. |
 
 The host is rebuilt from scratch when needed. The last rebuild was in July 2026, after two NVMe controller hangs.
 
@@ -72,7 +72,7 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 | Drive | Pool | Holds |
 |---|---|---|
 | 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
-| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | work01, the two test VMs, mon01, tasks01, khoj01, chat01 |
+| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | work01, the two test VMs, tasks01, khoj01, chat01 |
 | 1 TB NVMe | `edit-nvme` thin pool | edit01 |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
@@ -103,10 +103,13 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 
 | Name | Role |
 |---|---|
-| mon01 | The old monitoring container. Its Prometheus, Alertmanager and exporters are disabled since monitoring moved to the NAS in December, and it is kept for rollback until the soak ends. |
 | tasks01 | Vikunja task manager |
 | khoj01 | Khoj, a self-hosted search and chat over my Obsidian vault. Chat runs on llm01 over the LAN. Search embeddings run locally in the container. |
 | chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. Open WebUI is pinned to a release tag and updated as a deliberate change, after a container backup and a cold copy of its database. A text-to-speech sidecar in the same compose stack reads answers aloud in Norwegian for listening practice. It publishes no port, so only Open WebUI can reach it, and it runs on CPU, leaving llm01's VRAM alone. |
+
+### Updates
+
+A script on the host updates every guest except the desktop and the Intune lab device. A systemd timer runs it on Saturday mornings, and it waits until the host has been up 10 minutes, so a run missed overnight does not start on top of the morning's catch-up backups. Every run mails its outcome, aborts included. After an OK run it keeps the newest two of its own pre-update snapshots on each VM and deletes the rest. See [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) and [case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
 
 ### Retired
 
@@ -114,6 +117,7 @@ Each retirement was a decision, not an accident. The reasons are in [decisions](
 
 - Three gaming VMs. A game library later came back on the work desktop only, on its own unbacked disk ([decisions](decisions.md#a-game-library-on-the-desktop-on-a-disk-with-no-backup)).
 - An n8n automation container, a Terraform container and a container-image update watcher.
+- mon01, the old monitoring container, destroyed in December after monitoring moved to the NAS and a soak passed ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
 - A Hetzner VPS that hosted a self-hosted chat service.
 - The self-hosted UniFi Network controller container. The UniFi gateway now runs the controller. The container was kept stopped for 30 days as the rollback and destroyed in November, with two final archives kept protected.
 - A RHEL 10 VM used for the Intune Linux lab. The lab finished, so the VM was deleted after its Intune and Entra records were removed.
@@ -127,6 +131,8 @@ Synology DS1525+.
 - Backup target for Proxmox, and source for the nightly offsite copy.
 - Runs the monitoring stack in Container Manager since December 2026 ([monitoring](monitoring-and-backups.md#monitoring-design)).
 - DSM's firewall read enabled and held no rules, so it filtered nothing. Its first rules, in December, admit Alertmanager's port from the Proxmox host alone. The gateway's zones remain the main network control in front of the NAS.
+- Reverse proxy for the home services on private names, with a wildcard certificate, and host of the landing page and the status feed ([networking](networking.md#private-names-for-home-services)).
+- Resolves through the gateway since December. Before that it used the ISP router, which my records missed for at least two months ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
 - Tailscale subnet router for the home LAN. It is not an exit node.
 - On its own UPS over USB, with DSM's UPS support enabled.
 - NFS exports are scoped to the single client address that uses each one.

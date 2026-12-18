@@ -566,6 +566,8 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **Still open.** A seven-day soak to mid-December, then mon01 is archived and destroyed. The NAS's own host check and the host heartbeat still read the nightly power-off as an outage. Alert links point at Prometheus's loopback address.
 
+**Since then.** The soak passed and mon01 is gone. The host check and the heartbeat were retired, not taught about the nightly power-off. Reading the soak found a flaw in the silence itself: it lifts before the guests' apps answer, so some boots send false alerts ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)). Alert links still point at loopback.
+
 **Lessons.** A parallel run across a planned power-off differs by design. Match the differences to the boot list before calling the gate. A successful reload proves the parse, not the change. Read the change back. Query a metric before trusting the rule that names it. Test a deny rule from a source proved to reach the port first.
 
 ## 37. An update script that killed its own upgrade
@@ -583,6 +585,8 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Version 6.** The first command after a start is retried for up to two minutes, because an agent answers ping before it can run anything. A poll survives five minutes of missed replies. Agent errors reach the log. VMs start without the lock's descriptor. A second version of the editing VM's wrapper waits for its mirror to resolve. It was written that day and installed two days later. Both Windows VMs then installed the December security update and finished clean.
 
 **Not yet shown.** Version 6 on the Linux VMs, and a new kernel through the editing VM's wrapper with its reboot and GPU check.
+
+**Since then.** Both shown on 17 December by version 7, which now runs on a timer ([case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped)).
 
 **Lessons.** A tool that runs commands through a service it may upgrade must run them outside that service. A mock tests your assumptions, not the platform: run a dry run against the real system first. An SELinux boolean's name is not its scope, and the denial after the change is the proof. An agent that answers ping is not a guest that is ready.
 
@@ -631,3 +635,57 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **What this corrects.** The monitoring and backups page and the roadmap said VM archives stay on the NAS. They did not.
 
 **Lessons.** Prove a backup filter by what the next version holds, not by the dialog or the saved setting. Prefer a name pattern you can read in the file over an extension pattern.
+
+## 41. Weekly guest updates with a report that cannot be skipped
+
+**Context.** The update script from [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) ran when I started it. I wanted it to run every Saturday without me. I kept the schedule on the host as a systemd timer rather than a scheduled AI task, since the job needs root on the host and an agent should not hold that.
+
+**The report first.** An unattended run that stops early is invisible. Version 7 sets an exit trap before it takes the lock or runs any check, and the trap mails the outcome: OK, a failure, an abort with its reason and the log's tail, or a refused run because another holds the lock. I tested the abort and the held lock against mocks before it went near the host. The mail uses the authenticated path from [case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).
+
+**The catch-up problem.** With `Persistent=true`, a Saturday missed while the host was off runs at the next boot, at the same moment as the backups that also catch up. No timer setting delays only the catch-up. The delay went into the service instead: a pre-start step that sleeps until the host has been up 10 minutes. A unit file needs each `$` written as `$$`. `systemctl show` printed the `$$` back, which proves nothing about what runs. A throwaway unit with the same quoting echoed the computed values, and that was the proof.
+
+**Other changes.** Retries and missed polls are now logged, through their own file descriptor, which every VM start and reboot closes, so a guest cannot inherit it as it inherited the lock before. The Windows count comes from result lines, so an update retried in a later pass counts once. After an OK result for a VM, the script deletes its own pre-update snapshots beyond the newest two, by name pattern. A failed run deletes nothing.
+
+**Proof before the timer.** I started the service by hand, exactly as the timer would. Every covered guest read OK in 16 minutes, and the summary mail arrived a minute later. The editing VM took a new kernel. The script saw a driver build for it, rebooted the VM and listed the RTX 5080 36 seconds later. That was the first new kernel through the wrapper, the item case study 37 left open. One Windows VM's first command failed once with the agent not yet running, and the logged retry went through. Only then did I enable the timer.
+
+**Not yet shown.** The first scheduled run, on Saturday 19 December.
+
+**Lessons.** A scheduled job needs a report it cannot skip, sent from a trap set before the first check. A missed timer fires straight after boot. Put any delay in the service. Prove a scheduled job by starting its service by hand before enabling the timer. Let an automatic job delete only what it made, and only after it succeeded.
+
+## 42. Retiring the old monitoring container
+
+**Context.** Monitoring moved to the NAS in December ([case study 36](case-studies.md#36-moving-monitoring-off-the-host-it-watches)). The old container stayed for rollback through a soak of at least seven days, and Gate 4 had to pass before I destroyed it.
+
+**The soak.** Eleven clean shutdowns. The host's journal showed each one post a silence and the next boot expire the same silence, within 41 seconds of boot. No boot expired a silence without a shutdown before it, so there was no crash. No notification failed, and at most one silence was ever active.
+
+**A misleading first reading.** My query for the stuck-silence rule over 10 days returned 1. It had no `alertstate` filter, and `ALERTS` holds pending alerts too. The rule goes pending for the 40 seconds each silence lives after boot and never fired.
+
+**The 20 messages.** Telegram had sent 20 notifications. My subquery with a one-minute step had counted 3 minutes with extra alerts, so I read the receiver's history instead. All 20 came in four batches, each within a minute of a boot's silence expiring, each resolved about five minutes later. The silence lifts about 40 seconds after boot, while the application probes still fail, so the alerts that had fired under it overnight went straight out. False alarms, and no fault missed. Still open, with the fix planned: the host waits until no host alert is firing, up to 10 minutes, before it lifts the silence, unit-tested against a mock Alertmanager first.
+
+**Before the destroy.** `pct destroy --purge` cleans pools and backup jobs, not scripts. A grep for the container's ID found it in the update script's container list, so destroying it first would have broken the next Saturday run. Three gated edits removed it, and the script passed `bash -n`.
+
+**Final archive.** The first stop-mode archive failed. I wrote the command fresh and left out the local temporary folder, and tar in an unprivileged container cannot write its temp file to the NAS share. That lesson was already in my notes from October. The rerun with the local temporary folder took 14 seconds, and the archive reads protected with a note.
+
+**Destroy.** The container left the tailnet first, then was destroyed with purge. Read back: gone from the pool and the backup coverage check, its archives still listed. llm01's three firewall rules for its address were deleted by rule spec, not number, and llm01's exporters still read up from the NAS.
+
+**The host heartbeat.** The NAS's scheduled check of the Proxmox UI and its Healthchecks.io heartbeat still read every night as an outage. I retired both rather than teach them about planned downtime. They ran on the NAS, inside the alert path's own failure domain, so they added no independent signal, and the host exporter's down alert already covers a host outage while honouring the silence. The NAS task was disabled before the check was paused, because a ping resumes a paused check. Both go after a week if nothing is missed.
+
+**What this corrects.** The decisions page said the dead-man's switch stays loud during planned downtime. It is now retired.
+
+**Lessons.** Lift a maintenance silence when the alerts it covers have cleared, not when the host is back. Read `ALERTS` with `alertstate="firing"`. Read the receiver's history for what was actually sent. Before destroying a guest, grep every script for its ID. Build a one-off command from the job that already works.
+
+## 43. A NAS that resolved through the ISP router for two months
+
+**Context.** On 17 December I moved the home services onto private HTTPS names served by the NAS's reverse proxy ([networking](networking.md#private-names-for-home-services)), and pointed the Khoj probe at its new name. The next day the new status widget showed Khoj unreachable for 16 hours.
+
+**Khoj was healthy.** Its containers had been up eight hours, the host and the NAS both got a 200 from its address, and a hand probe of that address passed. My first theory was a firewall rule lost while retiring the old monitoring container. Khoj's container has no firewall at all, so that was wrong, and the hand test of the old address had pointed the wrong way.
+
+**The target.** Prometheus showed the probe's target as the new name, and the NAS could not reach it. `/etc/resolv.conf` on the NAS named the ISP router and the ISP's search domain. A request with the name pinned to the NAS's own address returned 200. My records had said the NAS used the gateway since the renumber in October. It never had. For at least two months every lookup the NAS made bypassed NextDNS: its filtering, its logs and its rewrites.
+
+**What hid it.** Two monitoring containers carried `extra_hosts` entries for the Proxmox name. The night before, the landing page's Proxmox monitor had failed until I gave that container its own DNS server. Each workaround fixed one symptom of the same fault.
+
+**Fix.** DSM's preferred DNS server set to the gateway, and `resolv.conf` read it back. The name answered 200 with no override. The probe still failed, because a container keeps the `resolv.conf` it started with. A restart picked up the gateway, and the probe read 1. Let's Encrypt, Cloudflare's API and Tailscale's package server all answered through the new resolver.
+
+**Still open.** The other containers on the NAS keep the old resolver until each restarts. The workarounds come out after a few clean days. NextDNS's logs get read for anything the NAS's overnight jobs now trip over.
+
+**Lessons.** Read the host's resolver, not the setting you recorded. A second per-container DNS workaround means the host is wrong. After changing a probe's target, read `probe_success` for the new target. Restart containers after a host DNS change and read the file inside them.

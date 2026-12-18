@@ -16,7 +16,7 @@ The host powers off overnight. Every backup job carries `repeat-missed 1`, so a 
 
 ## The dead-man's switch stays loud during planned downtime
 
-The NAS dead-man's switch cannot yet tell overnight power-off from an outage. I have not muted it. Muting would swap a false positive for a real blind spot. An expected-downtime design is open on the roadmap.
+Until December the NAS dead-man's switch could not tell overnight power-off from an outage, and I did not mute it. Muting would have swapped a false positive for a real blind spot. Superseded by its retirement, below.
 
 ## The work desktop is untrusted on the tailnet
 
@@ -247,3 +247,19 @@ Intune enrols only Ubuntu LTS and RHEL on Linux, and my Conditional Access polic
 ## Host alerts and backup reports go to email
 
 Telegram was offered for the host's backup reports and declined. I read my mail first thing each morning and Telegram about two hours later, which is too late to act on a failed overnight backup. The monitoring stack's alerts stay on Telegram. [Case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).
+
+## The host dead-man's switch is retired, not taught about downtime
+
+The NAS's check of the Proxmox UI and its Healthchecks.io heartbeat read every night as an outage. Teaching them about the shutdown silence would have kept a signal that ran on the NAS, inside the alert path's own failure domain, so it added nothing independent. The host exporter's down alert covers a host outage and honours the silence. The external watchdog on the alert path stays. [Case study 42](case-studies.md#42-retiring-the-old-monitoring-container).
+
+## Home services get private names, not public records
+
+The names live only as rewrites in my DNS filter, and the certificate comes from a DNS challenge, so nothing about the home network appears in public DNS and no port is opened. The cost is that a device off the tailnet cannot reach them, which is the point. [Networking](networking.md#private-names-for-home-services).
+
+## Phone widgets read one feed, not the monitoring stack
+
+A widget cannot hold a token, and opening Prometheus or Alertmanager to the phone would undo the loopback binding and the firewall rule. One read-only feed with no credential, loopback-bound and published through the proxy, gives the widgets what they need and nothing else. [Monitoring](monitoring-and-backups.md#status-feed-and-phone-widgets).
+
+## Guest updates run on a timer and always mail a report
+
+The schedule is a systemd timer on the host, not a scheduled AI task, because the job needs root there. The report is sent from an exit trap, so a run that aborts or is refused still says so. [Case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
