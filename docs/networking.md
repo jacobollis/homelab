@@ -9,7 +9,7 @@ flowchart LR
   sw -- "trunk: Default untagged,<br/>Lab and Untrusted tagged" --> pve["fulcrum-pve<br/>VLAN-aware bridge"]
   pve --> vms["Infrastructure guests<br/>Default network"]
   pve -- "Lab VLAN" --> lab["win11-ap01<br/>Autopilot lab VM"]
-  pve -- "Untrusted VLAN" --> untr["work01 and edit01<br/>desktop VMs"]
+  pve -- "Untrusted VLAN" --> untr["Desktop VMs<br/>none since December"]
   sw --> nas["NAS"]
   sw --> ap["U7 Lite AP"]
   ap -- "Guest SSID, Guest VLAN" --> guests["Guest devices<br/>internet only, isolated"]
@@ -107,7 +107,7 @@ One question stays open. The Lab-to-Gateway block policy counts about 60 hits a 
 
 ## Untrusted zone for the desktop VMs
 
-The second segmented network holds the two desktop VMs, work01 and edit01. They are where I browse and install desktop software, and they already carry `tag:untrusted` on the tailnet. The Untrusted zone brings the LAN in line with that.
+The second segmented network held the two desktop VMs, work01 and edit01, where I browsed and installed desktop software. They carried `tag:untrusted` on the tailnet, and the Untrusted zone brought the LAN in line with that. Both were destroyed in December 2026 ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). The zone stays for the next such VM. The SMB rule went with the desktop, proved by a probe before and after with a control, and the Tailscale rule now names the Mac mini only. The table below is the zone as built.
 
 | Name | Action | To | Protocol and port |
 |---|---|---|---|
@@ -245,7 +245,7 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 |---|---|
 | `autogroup:member` | My personal devices, untagged |
 | `tag:infra` | Proxmox host, NAS, llm01, monitoring and task containers |
-| `tag:untrusted` | work01 and edit01, the VMs where I browse and install desktop software |
+| `tag:untrusted` | VMs where I browse and install desktop software. None since December 2026 |
 | `tag:exit-node` | Three self-hosted exit nodes on European VPS providers, one in Norway for a Norwegian IP |
 
 ### Grants
@@ -257,8 +257,8 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 | 3 | members | internet | all | Exit-node use |
 | 4 | `tag:untrusted` | internet | all | Untrusted VMs get internet only |
 | 5 | NAS | members | Syncthing | NAS starts sync to my devices |
-| 6 | work01 | Mac mini | one TCP port | One desktop app to one relay service, scoped to two named hosts |
-| 7 | work01 | NAS | Syncthing | Vault sync from the work desktop |
+| 6 | removed | | | Desktop to the Mac mini's relay service, removed with the desktop in December. The number is not reused |
+| 7 | removed | | | Desktop to the NAS for vault sync, removed with the desktop. The number is not reused |
 | 8 | members | `tag:exit-node` | TCP 22 | Tailscale SSH to the exit nodes, and nothing else on them |
 | 9 | members | Mac mini | TCP 443 | One small web app, published to the tailnet only over HTTPS. The container listens on localhost, so nothing on the LAN reaches it |
 | 10 | MacBook | Mac mini | TCP 22 | SSH for deploys to the Mac mini, from one named device only, so the phones get no SSH path |
@@ -266,8 +266,8 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 Design points:
 
 - **No grant lets infrastructure reach other infrastructure.** A compromised container cannot use the tailnet to move sideways. This has a cost I accept: the monitoring container cannot reach the NAS by its tailnet address, so its certificate probe resolves the NAS through a local hosts entry instead.
-- **Untrusted VMs get internet only,** plus two grants scoped to named hosts. On the LAN they sit in the matching Untrusted firewall zone, which allows Tailscale packets only to the same two hosts. Grants 6 and 7 use aliases in the policy's `hosts` block mapped to stable tailnet addresses, rather than tags.
-- **work01 stays tagged on purpose.** Untagged, it would join `autogroup:member` and gain full reach into infrastructure under grant 1. A Tailscale device loses member status the moment it carries any tag, so tagging is how its reach is cut down.
+- **Untrusted VMs get internet only.** Until December the desktop also had grants 6 and 7, scoped to named hosts through aliases in the policy's `hosts` block. Both went with it in one save, with the alias. The other grants keep their numbers, because my notes cite grants by number.
+- **An untrusted VM stays tagged on purpose.** Untagged, it would join `autogroup:member` and gain full reach into infrastructure under grant 1. A Tailscale device loses member status the moment it carries any tag, so tagging is how its reach is cut down.
 - **My own devices cannot reach each other** except through grants 9 and 10, each scoped to one destination and one port.
 - **No auth keys or API tokens exist** on the tailnet.
 - **Key expiry is on for personal devices,** so a lost device stops working without manual removal. It is off for tagged infrastructure and for one always-on server, by decision.
@@ -288,6 +288,7 @@ Two Tailscale behaviours that cost me time:
 - NextDNS is set as the tailnet's global nameserver over DNS-over-HTTPS, and the gateway forwards LAN queries to the same profile over DoH. Blocklist HaGeZi Pro++, plus threat intelligence, cryptojacking and disguised-tracker blocking.
 - NextDNS rewrites give internal names to the Proxmox and NAS web interfaces and the home services. The public DNS zone holds no record for any private address.
 - Every static host's resolver is read, not assumed. The NAS sent its lookups to the ISP router for at least two months while my records said the gateway ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
+- A blocklist can break device compliance. In December HaGeZi Pro++ blocked Defender for Endpoint's reporting on my phone, and Intune ruled it non-compliant ([case study 46](case-studies.md#46-a-phone-ruled-non-compliant-by-its-dns-filter)). I allowlist only names that belong to Defender.
 - NextDNS's beta DNS Payload Delivery setting is off. It blocked MX answers for my small mail domains, which broke the host's mail for two months, and an allowlist did not override it ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - On Android, Defender for Endpoint's web protection runs as a local VPN, and Android allows one active VPN. I turned Defender's web protection off by app configuration so Tailscale can run, and NextDNS is the compensating web filter.
 - An active exit node changes the DNS path. I check exit-node state before diagnosing any DNS problem.

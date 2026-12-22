@@ -123,7 +123,7 @@ A replacement MacBook took over as my git machine. The tenant side was proved fi
 
 Evidence captured: enrolment status, the Platform SSO registration, the Entra join type, one SSO extension profile and no 10002, the escrowed key, compliance, Defender health, and a Conditional Access sign-in showing the device as compliant and managed.
 
-The outgoing MacBook was the tenant's unmanaged negative case for the compliant-device policy. That evidence is already captured. Afterwards, the work desktop, an unmanaged Linux machine inside the policy's platform scope, shows the block on demand.
+The outgoing MacBook was the tenant's unmanaged negative case for the compliant-device policy. That evidence is already captured. Afterwards, the work desktop, an unmanaged Linux machine inside the policy's platform scope, showed the block on demand. It was destroyed in December 2026, so no unmanaged machine is in place now. The Ubuntu laptop's block test is the path left, and its sign-in log evidence is still to capture.
 
 ## Android Enterprise
 

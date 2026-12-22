@@ -420,3 +420,19 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **Ask for the NS records before querying a nameserver.** An empty answer from a server that is not authoritative proves nothing.
 - **A test in the first second after a container starts proves nothing.** Wait for the service before reading a failure.
 - **Treat a date-only value as a calendar day.** Read as UTC midnight, it lands a day early west of UTC.
+
+## Teardowns, boot silences and DNS filters
+
+- **At teardown, grep every script and job for the VMID.** Steps written before a new script existed will miss it.
+- **Read a VM's disks on the day you archive it.** A two-week-old reading put an archive at a third of its real size.
+- **Ask what lives on an unbacked disk that cannot be downloaded again.** Local game saves sat inside a 566G library.
+- **Hold the destroy until the archive is read back.** Archive protected, read the log, destroy, test the archive, then free older copies.
+- **Remove a tailnet alias and every grant that uses it in one save, and keep the other grants' numbers.**
+- **Probe before and after deleting a firewall rule, with a control.**
+- **Treat an unanswered query as unknown, never as zero.** A wait that reads a failed request as zero ends at the worst moment.
+- **A unit that waits at boot needs a start timeout longer than its longest wait.** systemd runs the stop action only after a start that succeeded.
+- **Keep a rollback away from the test it belongs to.** Hand it over under its own heading, only if needed.
+- **After an interrupted test, read what it left behind.** One interrupted test left a seven-day silence over every host alert.
+- **A device's compliance can depend on its DNS filter.** A security agent that cannot report leaves Intune nothing to read.
+- **Read a filter log's colours from the vendor's legend.** In NextDNS green means allowed by the allowlist.
+- **When a fix works, test the fix before crediting something else.** Remove the change, watch the fault return, put it back.

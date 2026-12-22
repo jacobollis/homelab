@@ -35,11 +35,13 @@ Two GPUs are passed through with VFIO. The host never loads a driver for either.
 | GPU | Slot | Assigned to | Notes |
 |---|---|---|---|
 | RTX 5070 Ti | PCIEX16_1, vertical mount on a 600 mm riser rated PCIe 4.0 | llm01 only | Slot capped at Gen4 in BIOS since October 2026, closed after nine clean cold boots. The firmware's primary display is the integrated GPU, so neither card is initialised by firmware for the host. See [case study 1](case-studies.md#1-a-gpu-that-fell-off-the-bus-gen5-over-a-gen4-cable). |
-| RTX 5080 | PCIEX16_2, direct | Shared by work01, edit01 and short-lived test VMs | Only one VM can hold it at a time |
+| RTX 5080 | PCIEX16_2, direct | No VM since December 2026 | Shared by the desktop, the editing VM and test VMs until they were destroyed ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). Kept, with no use chosen yet |
 
 Both x16 slots run x8/x8 with both populated.
 
 ### Sharing one GPU between several VMs
+
+No VM holds the RTX 5080 since December. The hookscript below stays, with an empty list, for the next GPU VM.
 
 Every VM that shares the RTX 5080 has it in its config. A Proxmox hookscript, `gpu-mutex.sh`, runs before any of them starts. It holds a list of VMIDs that share the card and refuses to start a VM if another VM on that list is running. It keys on VMID membership and `qm status` only. It hardcodes no PCI address, so a card can be moved between VMs by changing `hostpci` assignments without editing the script.
 
@@ -72,8 +74,8 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 | Drive | Pool | Holds |
 |---|---|---|
 | 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
-| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | work01, the two test VMs, tasks01, khoj01, chat01 |
-| 1 TB NVMe | `edit-nvme` thin pool | edit01 |
+| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | tasks01, khoj01, chat01 (the desktop and test VMs until December) |
+| 1 TB NVMe | `edit-nvme` thin pool | Empty since the editing VM was destroyed in December |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
 - `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected. Its volume group has no free space, so the pool cannot autoextend, and I watch data and metadata use with `lvs` rather than assuming headroom.
@@ -95,8 +97,6 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 | Name | OS | GPU | Role |
 |---|---|---|---|
 | llm01 | Ubuntu 24.04 | RTX 5070 Ti | Headless Ollama, `gpt-oss:20b` as the main model with a 32K context. Also hosts Stable Diffusion WebUI Forge, which is stopped unless needed because it competes for VRAM. |
-| work01 | CachyOS, KDE Plasma 6 on Wayland | RTX 5080 (shared) | Daily work desktop, driving a TV, on the Untrusted VLAN. Obsidian synced through Syncthing. A game library lives on a second virtual disk that is excluded from backup. |
-| edit01 | Rocky Linux 8.10 | RTX 5080 (shared) | DaVinci Resolve, NVIDIA open kernel module pinned to a known-good version and installed with DKMS, so kernel updates rebuild it. On the Untrusted VLAN. See [case study 21](case-studies.md#21-a-video-editing-vm-that-booted-to-a-cursor). |
 | win11-ap01 | Windows 11 Pro 26H2 | none | Intune lab device on its own Lab VLAN and firewall zone. Registered with Autopilot, Entra joined, enrolled, compliant, BitLocker on, Defender onboarded. Disposable by design. |
 
 ### Containers (LXC)
@@ -116,6 +116,7 @@ A script on the host updates every guest except the desktop and the Intune lab d
 Each retirement was a decision, not an accident. The reasons are in [decisions](decisions.md).
 
 - Three gaming VMs. A game library later came back on the work desktop only, on its own unbacked disk ([decisions](decisions.md#a-game-library-on-the-desktop-on-a-disk-with-no-backup)).
+- work01, the daily desktop on CachyOS, edit01, the DaVinci Resolve VM on Rocky Linux 8.10, and two Windows test VMs, all of which shared the RTX 5080. Destroyed in December 2026, the desktop and the editing VM with protected final archives ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)).
 - An n8n automation container, a Terraform container and a container-image update watcher.
 - mon01, the old monitoring container, destroyed in December after monitoring moved to the NAS and a soak passed ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
 - A Hetzner VPS that hosted a self-hosted chat service.

@@ -80,7 +80,7 @@ The host powers off most nights, and every host and guest alert used to fire eac
 
 Proved three ways: a crash (the host's exporter stopped, the alert fired and was not suppressed), a stuck silence (the rule fired at 31 minutes) and a real overnight power-off (8 alerts suppressed, the watchdog the only one active, the silence expired at boot).
 
-One flaw, found in the soak. The silence lifts about 40 seconds after boot, while the application probes still fail, so alerts that fired under it overnight are sent and resolve a few minutes later. Four of eleven boots did this. The fix is to lift the silence only once no host alert is firing, with a cap ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
+Since December the silence lifts only after three counts in a row, 20 seconds apart, find no host alert firing, or at 10 minutes. Until then it lifted about 40 seconds after boot, while the apps were still starting, and four of eleven soak boots sent false alerts ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container), [case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear)).
 
 ### Status feed and phone widgets
 
@@ -105,7 +105,6 @@ During the renumber, `Llm01Down` fired while llm01 was running. The Proxmox expo
 
 Listed so they are not mistaken for coverage:
 
-- **False alerts at boot.** The overnight silence lifts before the guests' apps answer ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)). Fix planned.
 - **The status feed.** Nothing watches it. If it stops, the widgets show no data, which is the only signal.
 - **Thin-pool usage.** Three rules for pool data and metadata use read metrics that do not exist, so they have never fired, here or on mon01. I found it while building the dashboard, by querying each metric before using it. A host collector is planned after the soak. Until then the dashboard shows pool usage from the Proxmox API.
 - **Backup age per guest** is not collected. The coverage check above finds a missing guest, not a stale archive.
@@ -118,7 +117,6 @@ Listed so they are not mistaken for coverage:
 | Job | Schedule | Scope | Retention |
 |---|---|---|---|
 | nightly-lxc | 01:00 | Every container in the `nightly-lxc` pool | 7 daily, 4 weekly |
-| work01 | 01:30 | work01, system disk only | 2 daily, 1 weekly |
 | weekly-llm01 | Sunday 00:00 | llm01, about 130 GB per archive | 2 weekly |
 | Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the guest archives. A filter meant to keep VM archives on the NAS never matched, and its replacement is not yet proved ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)) | Nightly incrementals |
 
@@ -130,8 +128,8 @@ Design points:
 - **Read what an offsite version holds, not the folder picker.** In November the offsite task's folder dialog showed the backup share fully ticked while its archive folder was unticked beneath it, so no guest archive had gone offsite since an unknown date. Backup Explorer showed it. The folder is back in scope. The file filter I added to keep VM archives on the NAS never matched, so they have gone offsite every night since ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)).
 - **Container backups use a local tmpdir.** In stop mode to the NAS share, tar runs as the container's mapped UID and cannot write its temp file there.
 - **The NFS export is scoped to the host's address.** The renumber sweep found that moving the host without a new export rule would have broken every backup. A manual backup over the new export was one of the renumber's verify gates.
-- **work01's game library disk has no backup, by design.** The games can be downloaded again from the store. The disk carries Proxmox's `backup=0` flag, so the archive holds the system disk only. See [case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib).
-- **Expect a desktop archive close to the disk's used space, after a trim.** work01's filesystem already compresses with zstd, so vzdump's zstd barely shrinks it. Blocks the guest has freed but the thin pool still holds are copied too. In November they made the archive 123 GiB with 93G in use ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib)).
+- **The desktop's game library disk had no backup, by design.** The games could be downloaded again, so the disk carried Proxmox's `backup=0` flag. Local game saves lived on it too, which I found only at the teardown in December ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib), [case study 45](case-studies.md#45-tearing-down-four-gpu-vms)).
+- **Expect a desktop archive close to the disk's used space, after a trim.** The desktop, retired in December, had a filesystem that already compresses with zstd, so vzdump's zstd barely shrank it. Blocks the guest has freed but the thin pool still holds are copied too. In November they made the archive 123 GiB with 93G in use ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib)).
 - **The Autopilot lab VM has no backup, by design.** The value of those labs lives in tenant-side objects. Rollback points are Proxmox snapshots taken per lab, and deleted once the lab is banked.
 - **Khoj's database is backed up crash-consistent,** since Postgres runs live in Docker. Acceptable in snapshot mode. A clean dump would need a pre-backup hook.
 

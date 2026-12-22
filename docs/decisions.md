@@ -20,7 +20,7 @@ Until December the NAS dead-man's switch could not tell overnight power-off from
 
 ## The work desktop is untrusted on the tailnet
 
-work01 is where I browse and install desktop software. It carries `tag:untrusted`, which gets internet only plus two grants scoped to named hosts. Leaving it untagged would put it in `autogroup:member` and give it full reach into infrastructure.
+work01 was where I browsed and installed desktop software. It carried `tag:untrusted`, which gets internet only plus two grants scoped to named hosts. Leaving it untagged would have put it in `autogroup:member` and given it full reach into infrastructure. work01 was destroyed in December 2026. A new desktop VM gets the same tag.
 
 ## No infrastructure-to-infrastructure grant
 
@@ -32,7 +32,7 @@ Three gaming VMs were retired. The host's job is work, local AI, editing and lab
 
 ## A game library on the desktop, on a disk with no backup
 
-In October I put a game library back on the work desktop, which partly reverses the decision above. The gaming VMs stay retired and Discord stays blocked. The library sits on its own virtual disk with Proxmox's `backup=0`, because games can be downloaded again from the store and would otherwise make the desktop's backup more than ten times larger. [Case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib).
+In October I put a game library back on the work desktop, which partly reverses the decision above. The gaming VMs stay retired and Discord stays blocked. The library sits on its own virtual disk with Proxmox's `backup=0`, because games can be downloaded again from the store and would otherwise make the desktop's backup more than ten times larger. [Case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib). It ended with the desktop in December, after the local game saves on that disk were copied off. [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
 
 ## Infrastructure as code dropped
 
@@ -126,7 +126,7 @@ Guests appear in UniFi under the same `pve-<guest>` names they carry on the tail
 
 ## The desktop VMs get a LAN zone that mirrors their tailnet tag
 
-work01 and edit01 already carried `tag:untrusted` on the tailnet: internet, plus two named hosts. The Untrusted firewall zone applies the same rule on the LAN: SMB to the NAS, Tailscale packets to the same two hosts, nothing else on the main network. One trust decision, enforced at both layers.
+work01 and edit01 already carried `tag:untrusted` on the tailnet: internet, plus two named hosts. The Untrusted firewall zone applies the same rule on the LAN: SMB to the NAS, Tailscale packets to the same two hosts, nothing else on the main network. One trust decision, enforced at both layers. Since December the zone holds no VM and its SMB rule is gone.
 
 ## Discord is blocked with Block, not Reject
 
@@ -226,7 +226,7 @@ The gateway, its apps, the switch and the access point update themselves daily, 
 
 ## The editing VM stays on Rocky Linux 8
 
-Rocky 8.10 is the last 8.x release and gets security updates until May 2029. The editing software's readme still names Rocky 8 as its Linux minimum, and Rocky documents no supported in-place major upgrade. I patch 8.10 and will build a fresh Rocky 9 VM when the vendor names a newer base, or by early 2028, with the current VM kept as the rollback.
+Rocky 8.10 is the last 8.x release and gets security updates until May 2029. The editing software's readme still names Rocky 8 as its Linux minimum, and Rocky documents no supported in-place major upgrade. I patch 8.10 and will build a fresh Rocky 9 VM when the vendor names a newer base, or by early 2028, with the current VM kept as the rollback. Superseded in December: the editing VM was destroyed, below.
 
 ## The personal agent keeps a group entry in its deny list
 
@@ -263,3 +263,11 @@ A widget cannot hold a token, and opening Prometheus or Alertmanager to the phon
 ## Guest updates run on a timer and always mail a report
 
 The schedule is a systemd timer on the host, not a scheduled AI task, because the job needs root there. The report is sent from an exit trap, so a run that aborts or is refused still says so. [Case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
+
+## Unused GPU VMs are destroyed, the GPU stays
+
+In December I destroyed the desktop, the editing VM and two test VMs rather than keep patching VMs I was not using. The editing software runs on my MacBook. Each keeper got a protected final archive, held at least to the end of January. Selling the RTX 5080 was weighed and declined for now: it stays in the host with no use chosen, and the GPU lock script stays with an empty list for the next GPU VM. [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
+
+## The overnight silence waits for the alerts to clear
+
+Lifting the silence on a timer would just move the race. Lifting it when the host's alerts have been clear for three counts in a row matches what the silence is for, and a 10-minute cap means a guest that never comes up still alerts. [Case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear).

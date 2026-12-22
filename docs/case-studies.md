@@ -650,6 +650,8 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **Not yet shown.** The first scheduled run, on Saturday 19 December.
 
+**Since then.** The first scheduled run on 19 December mailed OK and took its snapshots on both VMs. The first catch-up after a missed Saturday is still to be read.
+
 **Lessons.** A scheduled job needs a report it cannot skip, sent from a trap set before the first check. A missed timer fires straight after boot. Put any delay in the service. Prove a scheduled job by starting its service by hand before enabling the timer. Let an automatic job delete only what it made, and only after it succeeded.
 
 ## 42. Retiring the old monitoring container
@@ -661,6 +663,8 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **A misleading first reading.** My query for the stuck-silence rule over 10 days returned 1. It had no `alertstate` filter, and `ALERTS` holds pending alerts too. The rule goes pending for the 40 seconds each silence lives after boot and never fired.
 
 **The 20 messages.** Telegram had sent 20 notifications. My subquery with a one-minute step had counted 3 minutes with extra alerts, so I read the receiver's history instead. All 20 came in four batches, each within a minute of a boot's silence expiring, each resolved about five minutes later. The silence lifts about 40 seconds after boot, while the application probes still fail, so the alerts that had fired under it overnight went straight out. False alarms, and no fault missed. Still open, with the fix planned: the host waits until no host alert is firing, up to 10 minutes, before it lifts the silence, unit-tested against a mock Alertmanager first.
+
+**Since then.** Fixed and proved on a real boot on 22 December ([case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear)).
 
 **Before the destroy.** `pct destroy --purge` cleans pools and backup jobs, not scripts. A grep for the container's ID found it in the update script's container list, so destroying it first would have broken the next Saturday run. Three gated edits removed it, and the script passed `bash -n`.
 
@@ -689,3 +693,53 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Still open.** The other containers on the NAS keep the old resolver until each restarts. The workarounds come out after a few clean days. NextDNS's logs get read for anything the NAS's overnight jobs now trip over.
 
 **Lessons.** Read the host's resolver, not the setting you recorded. A second per-container DNS workaround means the host is wrong. After changing a probe's target, read `probe_success` for the new target. Restart containers after a host DNS change and read the file inside them.
+
+## 44. Lifting the overnight silence only when the alerts clear
+
+**Context.** The host silences its own alerts at a clean shutdown and lifts the silence at boot. The soak in [case study 42](case-studies.md#42-retiring-the-old-monitoring-container) showed it lifting about 40 seconds after boot, while the apps were still starting, so four of eleven boots sent false alerts.
+
+**The fix.** At boot the script now counts the host's firing alerts every 20 seconds and lifts the silence after three clear counts in a row, or at 10 minutes. A failed or malformed answer counts as unknown and resets the run, never as zero, so a NAS that is not answering cannot end the silence early. The unit's start timeout went to 15 minutes. systemd runs the stop action only after a start that succeeded, so a start killed at the old 90 seconds would also have cost the next shutdown its silence.
+
+**Tests first.** Against a mock Alertmanager the old script lifted the silence at once with three alerts firing. The new one passed seven cases: clear, resolving, flapping, errors then clear, never clearing, always failing, and malformed answers.
+
+**An interrupted live test.** The live test used a test alert that ended after three minutes. It was stopped one count in, and the rollback block that stood straight under it was then run. That left a live seven-day silence over every host and guest alert. Putting the new script back and running it finished the job: three clear counts, the silence expired, none left active. I had put the rollback next to the test, which invited running it as the next step.
+
+**Proof on a real boot.** The script counted 6, 5, 2, 0, 0 and 0 firing, then lifted the silence 100 seconds after it started. No Telegram message came. The old script would have lifted it at the first count, with six firing.
+
+**Lessons.** Lift a maintenance silence when the alerts it covers have cleared. Treat an unanswered query as unknown, never as zero. A unit that waits at boot needs a start timeout longer than its longest wait. Keep a rollback away from the test it belongs to, and after an interrupted test, read what it left behind.
+
+## 45. Tearing down four GPU VMs
+
+**Context.** In December I retired every VM that shared the RTX 5080: the daily desktop, two short-lived Windows test VMs and, later the same day, the video editing VM. I was not editing, and the editing software runs on my MacBook. The card stays in the host, with no use chosen yet.
+
+**The archive was bigger than planned.** I had planned the desktop's final archive at about 45 GiB from a reading two weeks old. It was 139.6 GB. Its root disk held 136G, 69G of it game content that had landed there since. I read each disk on the day before archiving.
+
+**What no backup covered.** The game library disk carried Proxmox's `backup=0`. Games can be downloaded again, but local game saves cannot. They lived in the compatibility layer's prefixes on that disk, 43 MB inside 566G. I copied them and the photos folder to the NAS and listed the copy back before going further.
+
+**Order.** Archive with protection on, read the log's last line and the protected marker, destroy, test the archive with `zstd -t`, and only then free the older archives, about 389 GiB. The editing VM followed the same order: a protected 25.26 GB archive, tested, then the destroy.
+
+**Steps written in November were stale.** The teardown steps for the Windows VMs covered the GPU lock script. The guest update script came in December and named all four VMIDs, and its next timer run was days away. A grep of the scripts and the backup jobs for each VMID found them. Both scripts were edited with line-anchored `sed`, tried first on copies of the pasted lines, empty arrays included, then checked with `bash -n` and a dry run that listed only the containers and llm01.
+
+**The firewall rule.** The desktop's file share rule on the Untrusted zone went with it. From the editing VM, before the delete, the NAS's SMB port read open. After it, blocked, while an outside HTTPS port stayed open as the control. Without the first reading, blocked could have been true all along.
+
+**Tailscale.** Two grants and the alias they used were removed in one save. The other grants keep their numbers, since my notes cite grants by number. A parsed comparison showed every other grant, the SSH rules, tag owners and auto-approvers unchanged. The NAS's sync device and file share account for the desktop went too, and so did the message relay server on the Mac mini, whose only client was the desktop.
+
+**Result.** One of the two 4 TB pools fell from about 40% data to under 1%, and the 1 TB drive is empty. Each final archive stays protected at least until the end of January.
+
+**Lessons.** At teardown, grep every script and job for the VMID, whatever the recorded steps say. Read a VM's disks on the day you archive it. Before destroying a VM, ask what lives on its unbacked disks that cannot be downloaded again. Hold the destroy until the archive is read back. Remove a tailnet alias and every grant that uses it in one save, and do not renumber the rest. Probe before and after deleting a firewall rule, with a control.
+
+## 46. A phone ruled non-compliant by its DNS filter
+
+**Symptom.** Outlook and Teams on my Android phone were refused with Entra error 530002: the device must comply. The Intune app listed one failing setting, sync with Defender for Endpoint. Defender's app said it could not connect to check the device's health.
+
+**My first reading was wrong.** I called the DNS filter unlikely, because 530002 is a compliance verdict on a known device, and pointed at Defender's machine risk score in the compliance policy. That was the failing setting, but not the cause.
+
+**The log.** NextDNS's log for the phone showed Microsoft telemetry names blocked by the HaGeZi Pro++ list. I allowlisted Defender's UK reporting endpoint. Within minutes Defender read healthy, the Intune app read Compliant, and Outlook and Teams signed in.
+
+**Two more misreadings, both mine.** I read the allowlisted name's green bar in the log as an ordinary answer and said the filter was ruled out. In NextDNS green means allowed by the allowlist. I then put the recovery down to Defender waking up. The allowlist was the fix.
+
+**Not proven.** The blocked entry for that name before the change was not captured, and no reversal test was run. The order of events is the evidence. The proof would be to remove the entry, force a Defender sync and watch the device go non-compliant.
+
+**Still open.** Defender reports through more than one endpoint, and the Macs run it behind the same profile. I am reading the log for other blocked Defender names and allowlisting only names that belong to Defender, not a whole telemetry domain, since an entry covers every subdomain.
+
+**Lessons.** A device's compliance can depend on its DNS filter, through a security agent that cannot report. When a compliance setting fails, find which service supplies it and check that service's reach. Read a filter log's colours from the vendor's legend.

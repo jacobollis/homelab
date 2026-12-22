@@ -1,9 +1,13 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 18 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 22 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- The overnight silence now waits for the host's alerts to clear, proved against a mock and on a real boot. [Case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear).
+- The desktop, the editing VM and two test VMs destroyed, each keeper archived and read back first, scripts, grants and a firewall rule cleaned up. [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
+- A phone's lost compliance traced to the DNS blocklist stopping Defender's reporting. [Case study 46](case-studies.md#46-a-phone-ruled-non-compliant-by-its-dns-filter).
+- The update script's first scheduled run mailed OK. [Case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
 - The old monitoring container retired after an 11-night soak, and the host dead-man's switch retired with it. The soak found the overnight silence lifting too early. [Case study 42](case-studies.md#42-retiring-the-old-monitoring-container).
 - Guest updates on a weekly timer, with a mailed report from every run and the first new kernel through the editing VM's wrapper. [Case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
 - The NAS found resolving through the ISP router for at least two months, and moved to the gateway. [Case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months).
@@ -86,9 +90,9 @@ Open faults, known gaps and next work, as of 18 December 2026. Listed in priorit
 ## Monitoring and power
 
 1. Prove the new offsite filter: a nightly version well under an hour with no VM archive in it.
-2. Lift the overnight silence only once no host alert is firing, capped, unit-tested against a mock first.
-3. The update script's first scheduled run, on 19 December.
-4. Read one backup report through the new mail path. The update script's reports already arrive by it.
+2. Read the update script's first catch-up after a missed Saturday: it should start at least 10 minutes after boot.
+3. Read one backup report through the new mail path. The update script's reports already arrive by it.
+4. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
 5. Restart the NAS's other containers onto the new resolver, then remove the per-container DNS workarounds.
 6. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
 7. A certificate probe for the wildcard on the private names, and a probe on the status feed.
