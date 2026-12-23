@@ -59,11 +59,11 @@ In July 2026 I reversed the two GPUs' roles by changing `hostpci` assignments on
 
 ### USB passthrough
 
-The VMs that share the RTX 5080 get the board's ASM4242 USB4 controller as a whole PCI device, gated by the same mutex as the GPU. They also get a single USB Bluetooth adapter by vendor and product ID. The UPS and the onboard Bluetooth module stay on the host.
+work02 gets the board's ASM4242 USB4 controller as a whole PCI device, gated by the same mutex as the GPU. VMs before it also took a USB Bluetooth adapter and a game controller's receiver by vendor and product ID. work02 takes neither. The UPS and the onboard Bluetooth module stay on the host.
 
-The game controller's wireless receiver is passed by vendor and product ID too, from a rear port on the chipset's USB controller. An earlier wired controller froze for about two seconds at a time through a USB switch on the passed-through USB4 controller. Moving it to a host port fixed that, but the move took both the switch and the USB4 controller out of the path, so which was at fault is not known. That controller is now retired.
+The receiver was passed from a rear port on the chipset's USB controller. An earlier wired controller froze for about two seconds at a time through a USB switch on the passed-through USB4 controller. Moving it to a host port fixed that, but the move took both the switch and the USB4 controller out of the path, so which was at fault is not known. That controller is now retired.
 
-In December I found the desktop VM's line for the receiver written by host port, not by ID. A port line hands the VM whatever sits in that socket when it starts. This socket was on the CPU's USB controller, the one I keep for an external drive enclosure, so plugging my USB boot drive in there would have put it into the desktop VM. The line now names the receiver's ID, the receiver sits on the chipset's controller, and the retired controller's lines are gone from every VM. `readlink -f /sys/bus/usb/devices/<bus-port>` names the PCI controller behind any socket.
+In December I found the desktop VM's line for the receiver written by host port, not by ID. A port line hands the VM whatever sits in that socket when it starts. This socket was on the CPU's USB controller, the one I keep for an external drive enclosure, so plugging my USB boot drive in there would have put it into the desktop VM. I changed the line to name the receiver's ID, moved the receiver to the chipset's controller, and removed the retired controller's lines from every VM. `readlink -f /sys/bus/usb/devices/<bus-port>` names the PCI controller behind any socket.
 
 Whole-controller passthrough hides every port on that controller from the host, whatever the connector shape. A device plugged into one of those ports powers up and never enumerates on the host. I map each physical port to its controller before plugging in anything that matters.
 

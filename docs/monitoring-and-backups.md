@@ -16,7 +16,7 @@ Since December 2026 the monitoring stack runs on the NAS, off the host it watche
 
 The containers run in Synology's Container Manager, pinned to the versions mon01 ran. Data lives in named volumes, because the share's access control refused writes by the containers' user. Rule edits reload with SIGHUP. The two main config files are bind-mounted as single files, so after editing either I restart that container and read the file inside it: an in-place edit replaces the file, and the container keeps the old one.
 
-37 rules in 15 groups: proof-and-watchdog, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage, certificates, NVMe bus drops, NVMe kernel errors, gateway and silences.
+42 rules, covering the alert path itself, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage and age, certificates, NVMe bus drops, NVMe kernel errors, the gateway, silences, the mail domain's MX record and the status feed.
 
 Every new alert is proved before I rely on it: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December a rule is also unit-tested with promtool against data that should and should not fire it. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)).
 
@@ -47,7 +47,7 @@ Proved by pointing `absent()` at a series name that does not exist. Firing and r
 
 - `CertExpiringSoon` warns when any probed certificate has under 21 days left.
 - `CertProbeFailing` warns when a certificate probe cannot read its certificate for 30 minutes. A failing TLS probe never produces the expiry metric, so without this rule an expiry alert goes silent exactly when it is needed. See [case study 10](case-studies.md#10-two-certificate-probes-that-could-not-fail-loudly).
-- Probes cover the Proxmox UI and the NAS.
+- Probes cover the Proxmox UI, the NAS and, since 22 December, the wildcard for the home services' private names.
 
 ### Gateway
 
@@ -124,14 +124,14 @@ Listed so they are not mistaken for coverage:
 |---|---|---|---|
 | nightly-lxc | 01:00 | Every container in the `nightly-lxc` pool | 7 daily, 4 weekly |
 | weekly-llm01 | Sunday 00:00 | llm01, about 130 GB per archive | 2 weekly |
-| Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the guest archives. A filter meant to keep VM archives on the NAS never matched, and its replacement is not yet proved ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)) | Nightly incrementals |
+| Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the container archives. VM archives stay on the NAS: the first filter for that never matched, and its replacement was proved on 22 December ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)) | Nightly incrementals |
 
 Design points:
 
 - **Scope by pool membership, not a list of IDs.** Adding a container to the pool is the single act that brings it into scope. Enumerated lists go stale the day a new guest is built. The coverage check above enforces this.
 - **`repeat-missed 1` on every job.** With the host off overnight, a clock-scheduled backup would simply never run. A missed run now fires once soon after the next boot. Verified after an overnight power-off.
 - **zstd compression** on every job. All jobs finish before the 02:00 offsite run.
-- **Read what an offsite version holds, not the folder picker.** In November the offsite task's folder dialog showed the backup share fully ticked while its archive folder was unticked beneath it, so no guest archive had gone offsite since an unknown date. Backup Explorer showed it. The folder is back in scope. The file filter I added to keep VM archives on the NAS never matched, so they have gone offsite every night since ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)).
+- **Read what an offsite version holds, not the folder picker.** In November the offsite task's folder dialog showed the backup share fully ticked while its archive folder was unticked beneath it, so no guest archive had gone offsite since an unknown date. Backup Explorer showed it. The folder is back in scope. The file filter I added to keep VM archives on the NAS never matched, so they went offsite every night until a name pattern replaced it in December ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)).
 - **Container backups use a local tmpdir.** In stop mode to the NAS share, tar runs as the container's mapped UID and cannot write its temp file there.
 - **The NFS export is scoped to the host's address.** The renumber sweep found that moving the host without a new export rule would have broken every backup. A manual backup over the new export was one of the renumber's verify gates.
 - **The desktop's game library disk had no backup, by design.** The games could be downloaded again, so the disk carried Proxmox's `backup=0` flag. Local game saves lived on it too, which I found only at the teardown in December ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib), [case study 45](case-studies.md#45-tearing-down-four-gpu-vms)).

@@ -87,7 +87,7 @@ Evidence, captured with the policy enforced:
 
 The Windows rows are the cleanest before-and-after: same device, browser, user and app, and one variable changed.
 
-I keep the MacBook unenrolled as the negative case. The macOS block page offers a Continue button that enrols the device, which would destroy the test.
+I kept the old MacBook unenrolled as the negative case until it left in October 2026. The macOS block page offers a Continue button that enrols the device, which would destroy the test.
 
 **Limit of the macOS claim.** An unmanaged Mac is blocked because it cannot present a device identity, not because it is evaluated and found non-compliant. The Windows row shows real evaluation.
 

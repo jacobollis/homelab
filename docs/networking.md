@@ -49,8 +49,6 @@ Since November the gateway reaches the ISP router over a direct cable. Before th
 
 This shapes lab design. Windows Autopilot runs here have Windows updates turned off in the Enrollment Status Page, because a cumulative update over this line could exceed the ESP timeout and a timeout looks the same as a failed deployment.
 
-The fix is a cable run from the ISP router, which needs the household's agreement.
-
 ## Zone-based firewall and the lab VLAN
 
 In October 2026 I upgraded the gateway from its legacy rule set to the zone-based firewall, after saving a gateway backup. The work is the first VLAN phase of a written gateway roadmap.
@@ -123,7 +121,7 @@ Design points:
 - **Return traffic has to be allowed explicitly.** Internal to Untrusted is blocked. Without the return-traffic option on the SMB policy, the NAS's replies would meet that block and the mount would hang rather than fail.
 - **The Tailscale policy was not in the plan.** I expected Tailscale to be unaffected because it leaves through the WAN. It was affected. See [case study 17](case-studies.md#17-segmentation-that-quietly-sent-lan-traffic-to-london).
 - **Block, not Reject, for Discord.** Block drops silently, so the page spins. That hides the policy from a probe, at the cost of a less clear experience for the user. In a client setting I would choose Reject, or a block page, so a user knows it is deliberate.
-- **The host's backups are unaffected.** The host stays on the Default network, so backup traffic never crosses the gateway. Only work01's file share traffic now routes through the gateway and its IPS.
+- **The host's backups are unaffected.** The host stays on the Default network, so backup traffic never crosses the gateway. While work01 existed, only its file share traffic routed through the gateway and its IPS.
 
 Evidence from work01 after the move:
 
@@ -231,7 +229,7 @@ After that, a time-boxed VPN lab that ends with every server turned off.
 
 ## Host firewalling
 
-llm01 runs ufw with default deny inbound. Ollama's port is allowed only on the Tailscale interface and from named LAN hosts: the NAS, which runs monitoring since December, the Khoj container, and the old monitoring container until it is retired. The exporters are allowed from the monitoring container only. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
+llm01 runs ufw with default deny inbound. Ollama's port is allowed only on the Tailscale interface and from named LAN hosts: the NAS, which runs monitoring since December, the Khoj container and the chat front end's container. The exporters are allowed from the NAS only. The old monitoring container's rules were deleted when it was destroyed. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
 
 Rules are by source address. During the renumber I added each consumer's new-address rule before it moved and deleted the old one afterwards.
 
@@ -242,7 +240,7 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 | Zone | Who is in it |
 |---|---|
 | `autogroup:member` | My personal devices, untagged |
-| `tag:infra` | Proxmox host, NAS, llm01, monitoring and task containers |
+| `tag:infra` | Proxmox host, NAS, llm01 and the task container |
 | `tag:untrusted` | VMs where I browse and install desktop software. None since December 2026: work02 is not on the tailnet |
 | `tag:exit-node` | Three self-hosted exit nodes on European VPS providers, one in Norway for a Norwegian IP |
 
@@ -263,7 +261,7 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 
 Design points:
 
-- **No grant lets infrastructure reach other infrastructure.** A compromised container cannot use the tailnet to move sideways. This has a cost I accept: the monitoring container cannot reach the NAS by its tailnet address, so its certificate probe resolves the NAS through a local hosts entry instead.
+- **No grant lets infrastructure reach other infrastructure.** A compromised container cannot use the tailnet to move sideways. This had a cost I accepted while monitoring ran in its own container: it could not reach the NAS by its tailnet address, so its certificate probe resolved the NAS through a local hosts entry instead.
 - **Untrusted VMs get internet only.** Until December the desktop also had grants 6 and 7, scoped to named hosts through aliases in the policy's `hosts` block. Both went with it in one save, with the alias. The other grants keep their numbers, because my notes cite grants by number.
 - **An untrusted VM stays tagged on purpose.** Untagged, it would join `autogroup:member` and gain full reach into infrastructure under grant 1. A Tailscale device loses member status the moment it carries any tag, so tagging is how its reach is cut down.
 - **My own devices cannot reach each other** except through grants 9 and 10, each scoped to one destination and one port.
@@ -295,12 +293,12 @@ Two Tailscale behaviours that cost me time:
 
 Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy.
 
-- **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop cannot load them, which fits its zone allowing only file sharing to the NAS.
+- **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop of the time could not load them, which fitted its zone allowing only file sharing to the NAS.
 - **One wildcard certificate, from Let's Encrypt through acme.sh in DNS alias mode.** The personal domain's challenge name is a CNAME into the tenant domain's Cloudflare zone, so the NAS's existing one-zone token answers the challenge and nothing changes at the registrar at renewal. Staging first, then production. It went to DSM as a second certificate with its own name. I proved the default certificate untouched by reading what DSM's admin port served afterwards.
 - **A lookup that proved nothing.** My first check of the challenge record, asked of the registrar's usual nameserver, returned nothing. The domain sits on the registrar's premium DNS, with other nameservers. Ask for the NS records before querying a nameserver.
 - **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. Khoj's setting guards only its Django admin, not its API. Each backend still answers on its own address, the fallback when the NAS is down.
 - **The landing page** is Homepage, pinned by digest, bound to the NAS's loopback, with its allowed-host check on and no Docker socket.
-- **Still owed:** a certificate probe for the wildcard, so its expiry alerts like the others.
+- **Watched like the others.** The wildcard has had its own certificate probe since 22 December, so its expiry and a failed read both alert.
 
 ## Mail and DNS hosting for the tenant domain
 
