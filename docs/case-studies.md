@@ -634,6 +634,8 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **What this corrects.** The monitoring and backups page and the roadmap said VM archives stay on the NAS. They did not.
 
+**Since then.** Proved on 22 December. The newest version in Backup Explorer holds container archives and logs and no `vzdump-qemu-` file, and I confirmed where the list ended before reading the absence.
+
 **Lessons.** Prove a backup filter by what the next version holds, not by the dialog or the saved setting. Prefer a name pattern you can read in the file over an extension pattern.
 
 ## 41. Weekly guest updates with a report that cannot be skipped
@@ -690,7 +692,9 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **Fix.** DSM's preferred DNS server set to the gateway, and `resolv.conf` read it back. The name answered 200 with no override. The probe still failed, because a container keeps the `resolv.conf` it started with. A restart picked up the gateway, and the probe read 1. Let's Encrypt, Cloudflare's API and Tailscale's package server all answered through the new resolver.
 
-**Still open.** The other containers on the NAS keep the old resolver until each restarts. The workarounds come out after a few clean days. NextDNS's logs get read for anything the NAS's overnight jobs now trip over.
+**Since then.** The other five containers were restarted on 22 December, and each now reads the gateway.
+
+**Still open.** The workarounds come out after a few clean days. NextDNS's logs get read for anything the NAS's overnight jobs now trip over.
 
 **Lessons.** Read the host's resolver, not the setting you recorded. A second per-container DNS workaround means the host is wrong. After changing a probe's target, read `probe_success` for the new target. Restart containers after a host DNS change and read the file inside them.
 
@@ -743,3 +747,59 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Still open.** Defender reports through more than one endpoint, and the Macs run it behind the same profile. I am reading the log for other blocked Defender names and allowlisting only names that belong to Defender, not a whole telemetry domain, since an entry covers every subdomain.
 
 **Lessons.** A device's compliance can depend on its DNS filter, through a security agent that cannot report. When a compliance setting fails, find which service supplies it and check that service's reach. Read a filter log's colours from the vendor's legend.
+
+## 47. A GPU that fell off the bus after one shutdown
+
+**Context.** After the teardown in [case study 45](case-studies.md#45-tearing-down-four-gpu-vms) I wanted a simple work desktop, hard to game on. I first recommended Debian 13 with no GPU. A web console suits an hour, not a working day, so the RTX 5080 went back in. Debian 13 packages NVIDIA's 550 driver, which users report does not support the RTX 50 series, so the choice moved to Kubuntu 26.04.
+
+**My order was wrong.** I had the card attached while the guest had only the built-in `nouveau` driver. The first reset was clean. From the next shutdown the reset failed: the kernel waited 65 seconds for the card after its function-level reset, then gave up. The next start was refused with the device not responding and a note that a host reboot might be needed. The other GPU, on llm01, reset normally throughout.
+
+**Recovery.** The card came out of the VM's config. The NVIDIA 595 open driver installed in the guest with no card present, since the package does not need the hardware. Then a full host power-off. `setpci` read the vendor ID back as `10de`, an NVIDIA card answering, where a lost card reads `ffff`. With the card attached again, `nvidia-smi` named it, and after a shutdown it still read `10de`. A second shutdown, the first with the card as the main display, also left it answering.
+
+**Not proven.** `nouveau` as the cause fits the timing, nothing more.
+
+**Making it hard to game on.** A 64 GB disk, no game controller passed through, no admin rights for the daily account, no snap store, and one gateway policy that blocks Discord, Steam, Roblox and Instagram. The GPU runs any game that gets past all that. It is a speed bump, not a wall.
+
+**Lessons.** Put the NVIDIA driver into a Linux guest before attaching the card. When a GPU does not come back from a reset, stop and power-cycle, then test a shutdown, not only a start. Check the distribution's packaged GPU driver before choosing the distribution.
+
+## 48. A DMARC move that waited for reports that could not come
+
+**Context.** The tenant domain's DMARC policy sat at `p=none`. My notes said to move it to quarantine after a few weeks of aggregate reports showed every legitimate sender passing, and that reports arrived daily.
+
+**What I found.** Reading the mailbox through the Microsoft 365 connector: one aggregate report, from October, and the last message sent from the domain on 11 October. Reports come only when mail is sent. Nothing had sent from the domain in eleven weeks, so the wait could never end. Deleted reports cannot be ruled out, and the connector would not return the zipped report itself, so its contents went unread.
+
+**Why moving was safe.** Exchange Online is the only recorded sender, and it passed SPF, DKIM and DMARC in October. The host's mail left the domain in [case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months).
+
+**Change and proof.** The record now reads `p=quarantine`. A message from the tenant to a personal address arrived with SPF and DKIM passing and `dmarc=pass (p=quarantine dis=none)` in the receiver's headers. Rollback is `p=none`.
+
+**Lesson.** Name the event that ends a wait, and check that it can happen.
+
+## 49. Blocking sign-ins from unknown platforms
+
+**Gap.** My compliant-device policy names Android, Windows, macOS and Linux, and the app protection policy covers iOS. A sign-in whose platform Entra cannot identify met neither, and reached Office 365 with MFA alone.
+
+**Policy.** A new policy, CA006, that includes any platform, excludes the five named ones and blocks, with the break-glass accounts excluded. It follows Microsoft Learn's pattern for blocking unknown or unsupported platforms.
+
+**The first test rig did not work.** Edge's developer tools user agent left Entra reading macOS, and the sign-in failed on the device requirement, not the new policy. The error page's Device platform line showed it. Firefox with its user agent overridden to a Chrome OS string worked. I checked `navigator.userAgent` first, and removed the setting afterwards.
+
+**Proof.** In report-only: MFA passed, the five older policies read Not applied, the new one read Failure. Then On: the same test was refused with 53003, platform blank, and the new policy was the only one reading Failure. Edge on the Mac still opened Outlook.
+
+**Connector.** The Claude connector's sign-ins carried macOS and showed Not applied in report-only. Its cached token hid the new policy until I disconnected and reconnected, which forced a fresh sign-in. A refresh judged from the vendor's servers has not been seen yet.
+
+**Limit.** Platform comes from the user agent, which a client can forge. A forged named platform lands on the older policies, which require a compliant device.
+
+**Lessons.** Prove the disguise before trusting a negative test. A connector's cached token hides a new policy until a fresh sign-in.
+
+## 50. An undo that emptied the alert rules
+
+**Context.** I added two alerts on the NAS: one for the tenant domain's MX record, asked of two public resolvers and firing only when both are wrong, and one for the status feed's health endpoint. A drill pointed the MX check at a wrong host and stopped the feed container, with a timer to put both back. Telegram showed both alerts, and the drill undid itself.
+
+**The fault, mine.** I had printed an undo command above the script it belonged to. It was run as the next step. Its backup did not exist yet, and `cat backup > live` truncates the live file before `cat` fails, so it emptied the rules file and Prometheus reloaded with no rules.
+
+**What it looked like.** Telegram sent Resolved for both drill alerts. With no rules, every alert resolves, fault or not. Only the watchdog's silence would have shown it.
+
+**Recovery.** I had recorded the rules file's hash. The earlier backup plus the block still in the install script rebuilt it to that exact hash, and 39 rules were live again.
+
+**Then the storage alerts.** A host collector now writes thin-pool data and metadata use and each guest's newest backup time every 15 minutes. The three pool rules that had never fired ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)) now read real metrics, and three new rules cover backup age per guest and a stale collector. All were unit-tested before install. 42 rules in all.
+
+**Lessons.** An undo must check its backup before it opens the live file, and never sits beside the commands to run. After a Resolved, read the probe. Record a file's hash before changing it, so it can be rebuilt. Drill an alert by breaking what the probe expects, with a timer that puts it back.

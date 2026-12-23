@@ -436,3 +436,19 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **A device's compliance can depend on its DNS filter.** A security agent that cannot report leaves Intune nothing to read.
 - **Read a filter log's colours from the vendor's legend.** In NextDNS green means allowed by the allowlist.
 - **When a fix works, test the fix before crediting something else.** Remove the change, watch the fault return, put it back.
+
+## GPUs, waits, test rigs and undos
+
+- **Put the NVIDIA driver into a Linux guest before attaching the card.** The package installs without the hardware.
+- **When a GPU does not come back from a reset, stop and power-cycle.** `setpci` reads `ffff` for a lost card and `10de` for a healthy NVIDIA one. Then test a shutdown, not only a start.
+- **Check the distribution's packaged GPU driver before choosing the distribution.**
+- **Name the event that ends a wait, and check that it can happen.** A DMARC move waited eleven weeks for reports that nothing could trigger.
+- **Prove the disguise before trusting a negative test.** A user agent override that Entra ignores proves nothing.
+- **A connector's cached token hides a new policy.** Reconnect to force a sign-in.
+- **An undo must check its backup before it opens the live file.** `cat backup > live` truncates first, even when the backup is missing.
+- **Never print an undo beside the commands to run.**
+- **Missing rules look like good news.** With no rules, every alert resolves. After a Resolved, read the probe.
+- **Record a file's hash before changing it.** It let a lost file be rebuilt exactly.
+- **Drill an alert by breaking what the probe expects, with a timer that puts it back.**
+- **Check where a listing ends before reading absence from it.**
+- **Ping an address from the container before adding a ping tile.** A provider firewall can drop ICMP from a healthy node.

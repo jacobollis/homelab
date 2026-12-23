@@ -9,7 +9,7 @@ flowchart LR
   sw -- "trunk: Default untagged,<br/>Lab and Untrusted tagged" --> pve["fulcrum-pve<br/>VLAN-aware bridge"]
   pve --> vms["Infrastructure guests<br/>Default network"]
   pve -- "Lab VLAN" --> lab["win11-ap01<br/>Autopilot lab VM"]
-  pve -- "Untrusted VLAN" --> untr["Desktop VMs<br/>none since December"]
+  pve -- "Untrusted VLAN" --> untr["work02<br/>work desktop"]
   sw --> nas["NAS"]
   sw --> ap["U7 Lite AP"]
   ap -- "Guest SSID, Guest VLAN" --> guests["Guest devices<br/>internet only, isolated"]
@@ -107,7 +107,7 @@ One question stays open. The Lab-to-Gateway block policy counts about 60 hits a 
 
 ## Untrusted zone for the desktop VMs
 
-The second segmented network held the two desktop VMs, work01 and edit01, where I browsed and installed desktop software. They carried `tag:untrusted` on the tailnet, and the Untrusted zone brought the LAN in line with that. Both were destroyed in December 2026 ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). The zone stays for the next such VM. The SMB rule went with the desktop, proved by a probe before and after with a control, and the Tailscale rule now names the Mac mini only. The table below is the zone as built.
+The second segmented network held the two desktop VMs, work01 and edit01, where I browsed and installed desktop software. They carried `tag:untrusted` on the tailnet, and the Untrusted zone brought the LAN in line with that. Both were destroyed in December 2026 ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). Since then the zone holds work02, a simpler work desktop that is not on the tailnet. The SMB rule went with the old desktop, proved by a probe before and after with a control, and the Tailscale rule went once nothing used it. The application block now covers Discord, Steam, Roblox and Instagram. The table below is the zone as it stands.
 
 | Name | Action | To | Protocol and port |
 |---|---|---|---|
@@ -115,10 +115,8 @@ The second segmented network held the two desktop VMs, work01 and edit01, where 
 | Untrusted allow DHCP | Allow | Gateway | UDP 67 |
 | Untrusted allow ICMP to gateway | Allow | Gateway | ICMP echo request |
 | Untrusted block gateway | Block | Gateway | All |
-| Untrusted allow NAS SMB | Allow, with return traffic | Internal, the NAS only | TCP 445 |
-| Untrusted allow Tailscale direct | Allow, with return traffic | Internal, the NAS and the Mac mini only | UDP 41641 |
 | Untrusted block ISP LAN | Block | External, the ISP router's subnet only | All |
-| Untrusted block Discord | Block | External, the Discord application | All |
+| Untrusted block Sites | Block | External, the Discord, Steam, Roblox and Instagram applications | All |
 
 Design points:
 
@@ -245,7 +243,7 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 |---|---|
 | `autogroup:member` | My personal devices, untagged |
 | `tag:infra` | Proxmox host, NAS, llm01, monitoring and task containers |
-| `tag:untrusted` | VMs where I browse and install desktop software. None since December 2026 |
+| `tag:untrusted` | VMs where I browse and install desktop software. None since December 2026: work02 is not on the tailnet |
 | `tag:exit-node` | Three self-hosted exit nodes on European VPS providers, one in Norway for a Norwegian IP |
 
 ### Grants
@@ -308,7 +306,7 @@ Since December the chat front end, the task manager, Khoj, Grafana and a landing
 
 - The tenant's custom domain uses Exchange Online. The registrar is separate from the authoritative DNS host, which is Cloudflare.
 - MX, SPF, autodiscover, DKIM (two selectors) and DMARC are published and verified from the receiving side: `spf=pass`, `dkim=pass` and `dmarc=pass` in the receiver's `Authentication-Results` header.
-- DMARC is at `p=none`, collecting aggregate reports. Proxmox used to send notification mail from an unauthorised subdomain, which blocked a move to quarantine. Since December the host sends through a mail provider's submission service from another domain ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)), so quarantine waits only on the reports.
+- DMARC is at `p=quarantine` since December, proved by a test message passing SPF, DKIM and DMARC under the new policy. I had waited for aggregate reports that could not come, since nothing else sends from the domain ([case study 48](case-studies.md#48-a-dmarc-move-that-waited-for-reports-that-could-not-come)).
 - Certificate DNS challenges use one API token per host. The Proxmox host and the NAS each have their own, scoped to one zone with DNS edit and zone read. The older shared token was deleted in November, and a call made with it afterwards failed.
 
 These records were missing for a while. See [case study 8](case-studies.md#8-a-mail-outage-found-by-someone-else).

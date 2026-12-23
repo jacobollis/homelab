@@ -1,9 +1,14 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 22 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 23 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- A work desktop, work02, on the RTX 5080, after a reset failure under the wrong driver. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
+- DMARC at quarantine, proved. [Case study 48](case-studies.md#48-a-dmarc-move-that-waited-for-reports-that-could-not-come).
+- Unknown platforms blocked by a new Conditional Access policy, CA006, proved report-only and On. [Case study 49](case-studies.md#49-blocking-sign-ins-from-unknown-platforms).
+- MX record, status feed, thin-pool and backup age alerts, and an undo that emptied the rules on the way. [Case study 50](case-studies.md#50-an-undo-that-emptied-the-alert-rules).
+- The offsite filter proved, a certificate probe for the private names' wildcard, and the NAS's containers on the new resolver.
 - The overnight silence now waits for the host's alerts to clear, proved against a mock and on a real boot. [Case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear).
 - The desktop, the editing VM and two test VMs destroyed, each keeper archived and read back first, scripts, grants and a firewall rule cleaned up. [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
 - A phone's lost compliance traced to the DNS blocklist stopping Defender's reporting. [Case study 46](case-studies.md#46-a-phone-ruled-non-compliant-by-its-dns-filter).
@@ -89,23 +94,18 @@ Open faults, known gaps and next work, as of 22 December 2026. Listed in priorit
 
 ## Monitoring and power
 
-1. Prove the new offsite filter: a nightly version well under an hour with no VM archive in it.
-2. Read the update script's first catch-up after a missed Saturday: it should start at least 10 minutes after boot.
-3. Read one backup report through the new mail path. The update script's reports already arrive by it.
-4. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
-5. Restart the NAS's other containers onto the new resolver, then remove the per-container DNS workarounds.
-6. A host collector for thin-pool data and metadata use and for backup age per guest, so the three dead storage rules can fire. Unit-test them against the current data first.
-7. A certificate probe for the wildcard on the private names, and a probe on the status feed.
-8. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-9. A DNS probe on the tenant domain's MX record, so a deleted record alerts.
-10. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
-11. A check that alerts when vault sync stops.
+1. Read the update script's first catch-up after a missed Saturday: it should start at least 10 minutes after boot.
+2. Read one backup report through the new mail path. The update script's reports already arrive by it.
+3. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
+4. Remove the per-container DNS workarounds now the NAS resolves through the gateway.
+5. A check that alerts when vault sync stops.
+6. Optional: test the full UPS shutdown path at a time the host would be off anyway.
+7. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
 
 ## Security hardening
 
 - A passkey for the admin account, once the authentication methods policy is checked.
 - Windows LAPS through Intune for the lab device, which currently has no local admin route by design.
-- DMARC from `p=none` to quarantine, once the aggregate reports show every legitimate sender passing. Proxmox no longer sends from the tenant domain.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.
 - Prove the connector policy's seven-day re-authentication, prove the admin block refusing live, and decide whether the connector's write scopes are wanted.
 - Decide the admin account's roles: keep Global Administrator as a recorded decision, or narrow it, with Global Administrator kept on the break-glass accounts. A passkey and an authentication strength for admin roles either way.

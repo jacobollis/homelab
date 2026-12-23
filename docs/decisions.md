@@ -266,8 +266,20 @@ The schedule is a systemd timer on the host, not a scheduled AI task, because th
 
 ## Unused GPU VMs are destroyed, the GPU stays
 
-In December I destroyed the desktop, the editing VM and two test VMs rather than keep patching VMs I was not using. The editing software runs on my MacBook. Each keeper got a protected final archive, held at least to the end of January. Selling the RTX 5080 was weighed and declined for now: it stays in the host with no use chosen, and the GPU lock script stays with an empty list for the next GPU VM. [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
+In December I destroyed the desktop, the editing VM and two test VMs rather than keep patching VMs I was not using. The editing software runs on my MacBook. Each keeper got a protected final archive, held at least to the end of January. Selling the RTX 5080 was weighed and declined for now: it stayed in the host with no use chosen, and the GPU lock script stayed with an empty list for the next GPU VM. Later the same day a simpler work desktop took it ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)). [Case study 45](case-studies.md#45-tearing-down-four-gpu-vms).
 
 ## The overnight silence waits for the alerts to clear
 
 Lifting the silence on a timer would just move the race. Lifting it when the host's alerts have been clear for three counts in a row matches what the silence is for, and a 10-minute cap means a guest that never comes up still alerts. [Case study 44](case-studies.md#44-lifting-the-overnight-silence-only-when-the-alerts-clear).
+
+## The work desktop is awkward to game on, not locked down
+
+work02 has a small disk, no controller, no admin rights for the daily account, no snap store, and a gateway block on Discord, Steam, Roblox and Instagram. The GPU still runs any game that gets past those, and I accept that. The point is friction for me, not a control against an attacker. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
+
+## Unknown platforms get their own block, not a wider CA001
+
+A separate policy for unknown platforms leaves the compliant-device policy as it was, and Microsoft documents the pattern. Widening CA001 to any platform would have pulled iOS into a policy that iOS handles through app protection. [Case study 49](case-studies.md#49-blocking-sign-ins-from-unknown-platforms).
+
+## DMARC moved without waiting for reports
+
+The wait for weeks of passing reports could never end, since nothing sends from the domain but Exchange Online, which already passed. A test message under the new policy is the proof, and `p=none` is the rollback. [Case study 48](case-studies.md#48-a-dmarc-move-that-waited-for-reports-that-could-not-come).

@@ -35,13 +35,13 @@ Two GPUs are passed through with VFIO. The host never loads a driver for either.
 | GPU | Slot | Assigned to | Notes |
 |---|---|---|---|
 | RTX 5070 Ti | PCIEX16_1, vertical mount on a 600 mm riser rated PCIe 4.0 | llm01 only | Slot capped at Gen4 in BIOS since October 2026, closed after nine clean cold boots. The firmware's primary display is the integrated GPU, so neither card is initialised by firmware for the host. See [case study 1](case-studies.md#1-a-gpu-that-fell-off-the-bus-gen5-over-a-gen4-cable). |
-| RTX 5080 | PCIEX16_2, direct | No VM since December 2026 | Shared by the desktop, the editing VM and test VMs until they were destroyed ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). Kept, with no use chosen yet |
+| RTX 5080 | PCIEX16_2, direct | work02, the work desktop, since December 2026 | Shared by the old desktop, the editing VM and test VMs until they were destroyed ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)) |
 
 Both x16 slots run x8/x8 with both populated.
 
 ### Sharing one GPU between several VMs
 
-No VM holds the RTX 5080 since December. The hookscript below stays, with an empty list, for the next GPU VM.
+Since December one VM, work02, holds the RTX 5080. The hookscript below stays, with that VM in its list, for any second GPU VM. A Linux guest gets the NVIDIA driver before the card ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)).
 
 Every VM that shares the RTX 5080 has it in its config. A Proxmox hookscript, `gpu-mutex.sh`, runs before any of them starts. It holds a list of VMIDs that share the card and refuses to start a VM if another VM on that list is running. It keys on VMID membership and `qm status` only. It hardcodes no PCI address, so a card can be moved between VMs by changing `hostpci` assignments without editing the script.
 
@@ -75,7 +75,7 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 |---|---|---|
 | 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
 | 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | tasks01, khoj01, chat01 (the desktop and test VMs until December) |
-| 1 TB NVMe | `edit-nvme` thin pool | Empty since the editing VM was destroyed in December |
+| 1 TB NVMe | `edit-nvme` thin pool | work02 (the editing VM until December) |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
 - `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected. Its volume group has no free space, so the pool cannot autoextend, and I watch data and metadata use with `lvs` rather than assuming headroom.
@@ -98,6 +98,8 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 |---|---|---|---|
 | llm01 | Ubuntu 24.04 | RTX 5070 Ti | Headless Ollama, `gpt-oss:20b` as the main model with a 32K context. Also hosts Stable Diffusion WebUI Forge, which is stopped unless needed because it competes for VRAM. |
 | win11-ap01 | Windows 11 Pro 26H2 | none | Intune lab device on its own Lab VLAN and firewall zone. Registered with Autopilot, Entra joined, enrolled, compliant, BitLocker on, Defender onboarded. Disposable by design. |
+| win11-ap02 | Windows 11 | none | An empty shell for MD-102 labs, not yet started. |
+| work02 | Kubuntu 26.04 | RTX 5080 | A simple work desktop on the TV, on the Untrusted VLAN, made awkward to game on: a small disk, no controller, no admin rights for the daily account, and a gateway block on game and social sites. Not on the tailnet, no backup ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)). |
 
 ### Containers (LXC)
 
@@ -109,7 +111,7 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 
 ### Updates
 
-A script on the host updates every guest except the desktop and the Intune lab device. A systemd timer runs it on Saturday mornings, and it waits until the host has been up 10 minutes, so a run missed overnight does not start on top of the morning's catch-up backups. Every run mails its outcome, aborts included. After an OK run it keeps the newest two of its own pre-update snapshots on each VM and deletes the rest. See [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) and [case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
+A script on the host updates the containers and llm01. The work desktop and the Intune lab devices are left out. A systemd timer runs it on Saturday mornings, and it waits until the host has been up 10 minutes, so a run missed overnight does not start on top of the morning's catch-up backups. Every run mails its outcome, aborts included. After an OK run it keeps the newest two of its own pre-update snapshots on each VM and deletes the rest. See [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) and [case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
 
 ### Retired
 

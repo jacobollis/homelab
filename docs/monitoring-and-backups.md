@@ -93,6 +93,15 @@ A Claude widget on my phone can fetch only HTTPS on port 443 from hosts I list, 
 
 Two widgets read it: a status ring with one segment per area, and an expiries calendar. Faults on the way: the first build served the feed on another port and the widget's own checker refused it. The expiries widget read date-only values as UTC midnight and showed them a day early west of UTC, caught under test before the widget was created. A widget only appears in the phone's list after its artifact is opened in the Claude app there and its access approved.
 
+### Record, feed and storage alerts
+
+Added in December ([case study 50](case-studies.md#50-an-undo-that-emptied-the-alert-rules)):
+
+- **MX record.** A DNS probe asks two public resolvers for the tenant domain's MX record. The alert fires only when both answer wrong, so one resolver's fault does not page me. It catches a deleted or changed record, the failure that happened in October.
+- **Status feed.** A probe of the feed's health endpoint, so the widgets are no longer the only sign it stopped.
+- **Thin pools and backup age.** A host collector writes each pool's data and metadata use and each guest's newest backup time every 15 minutes. The three pool rules, which had never fired, now read real metrics. New rules fire when a container's newest backup is over 2 days old, a VM's over 8 days, or the collector's file goes stale.
+- Both probes and the storage rules were proved: the probes by a drill through to Telegram, the rules in unit tests.
+
 ### Backup coverage check
 
 A script on the host compares running containers with the members of the nightly backup pool. It writes the gap as metrics to node_exporter's textfile collector every 15 minutes. An alert fires if any running container is outside the pool. I tested it with a throwaway container.
@@ -105,10 +114,7 @@ During the renumber, `Llm01Down` fired while llm01 was running. The Proxmox expo
 
 Listed so they are not mistaken for coverage:
 
-- **The status feed.** Nothing watches it. If it stops, the widgets show no data, which is the only signal.
-- **Thin-pool usage.** Three rules for pool data and metadata use read metrics that do not exist, so they have never fired, here or on mon01. I found it while building the dashboard, by querying each metric before using it. A host collector is planned after the soak. Until then the dashboard shows pool usage from the Proxmox API.
-- **Backup age per guest** is not collected. The coverage check above finds a missing guest, not a stale archive.
-- **Mail flow.** Nothing alerts if the tenant domain stops receiving mail, or if the host's reports stop arriving. The host's reports bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
+- **Mail delivery.** The MX record is checked. Delivery itself is not, and nothing alerts if the host's reports stop arriving. They bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
 - **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). No check is built yet. Until then I read each device's last-seen time on the NAS weekly.
 

@@ -1,24 +1,24 @@
 # Fulcrum Homelab
 
-A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I build, run and break myself. The homelab is working infrastructure first: local AI, self-hosted apps, monitoring and backups all run on it. Until December 2026 it also ran my daily desktop and a video editing VM. The tenant is where I practise endpoint management: Intune, Entra ID, Defender and Purview.
+A single-node Proxmox homelab and a Microsoft 365 Business Premium tenant that I build, run and break myself. The homelab is working infrastructure first: local AI, self-hosted apps, monitoring and backups all run on it. Until December 2026 it also ran my daily desktop and a video editing VM. A simpler work desktop took the second GPU after them. The tenant is where I practise endpoint management: Intune, Entra ID, Defender and Purview.
 
 This repo documents how it is built, what failed, how I diagnosed it, and what I changed as a result.
 
-Snapshot: 22 December 2026.
+Snapshot: 23 December 2026.
 
 ## What this demonstrates
 
 | Area | Evidence | Read |
 |---|---|---|
 | Endpoint management | Windows Autopilot (user-driven, Entra joined), compliance policies on Windows, macOS, Android, RHEL 10 and Ubuntu 24.04, silent BitLocker, Win32 app packaging with supersedence, update rings, Remediations with scheduled drift correction proved, Platform SSO with the Secure Enclave method, FileVault escrow | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
-| Identity and access | Conditional Access requiring a compliant device or app protection, a separate admin account under its own all-resources device policy, a vendor-range exclusion with a compensating MFA policy for a server-side connector, break-glass accounts, consent settings hardened after an accidental admin consent | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
+| Identity and access | Conditional Access requiring a compliant device or app protection and blocking unknown platforms, a separate admin account under its own all-resources device policy, a vendor-range exclusion with a compensating MFA policy for a server-side connector, break-glass accounts, consent settings hardened after an accidental admin consent | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Endpoint security | Defender for Endpoint onboarded on Windows, macOS and Android, network protection in block mode, web content filtering in Edge and Firefox | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Data protection | Sensitivity label with encryption, DLP blocking external email, retention, eDiscovery content search | [M365 and Intune labs](docs/m365-endpoint-labs.md) |
 | Network edge | UniFi Cloud Gateway behind a shared ISP router, a live renumber of the whole estate, IPS in block mode, encrypted DNS upstream, zone-based firewall with segmented lab, untrusted-desktop, IoT and guest VLANs, WPA2-Enterprise with RADIUS-assigned VLANs, a scoped mDNS proxy, every allow and deny proved by test | [Networking](docs/networking.md) |
 | Virtualisation | Proxmox VE 9.3, VFIO passthrough of two GPUs and a whole USB4 controller, a hookscript that lets only one VM at a time hold the shared GPU | [Architecture](docs/architecture.md) |
 | Remote access | Tailscale with a four-zone least-privilege ACL, subnet router, self-hosted exit nodes, tailnet-wide DNS filtering | [Networking](docs/networking.md) |
 | Monitoring and resilience | Prometheus, Alertmanager and blackbox_exporter on the NAS, off the host they watch, a shutdown silence that tells the nightly power-off from an outage, drive-fault and GPU-absent alerts, certificate expiry and probe-failure alerts, UPS shutdown with NUT, dead-man's switch, offsite backup, a read-only status feed for phone widgets, weekly guest updates on a timer with a mailed report | [Monitoring and backups](docs/monitoring-and-backups.md) |
-| Troubleshooting | Forty-six written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
+| Troubleshooting | Fifty written-up faults and changes, each with the evidence that settled it | [Case studies](docs/case-studies.md) |
 
 ## Scope, stated plainly
 

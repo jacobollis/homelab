@@ -95,6 +95,10 @@ I keep the MacBook unenrolled as the negative case. The macOS block page offers 
 
 All users except break-glass and the service mailbox, Office 365, iOS only, browser and mobile apps. Grant: require app protection policy alone. I did not pair it with "Require approved client app", which Microsoft is retiring, because "require one of" would weaken the policy to whichever control is easier.
 
+### CA006: block unknown platforms
+
+Added in December. Any platform, excluding Android, iOS, Windows, macOS and Linux, grant block, break-glass excluded. A sign-in that Entra cannot place on a platform met neither CA001 nor CA002 before. Proved report-only first, then On: a sign-in with a Chrome OS user agent was refused with 53003 and CA006 the only policy reading Failure. The Edge user agent override did not change the platform Entra read, so the first rig proved nothing ([case study 49](case-studies.md#49-blocking-sign-ins-from-unknown-platforms)).
+
 ## macOS
 
 - Mac mini enrolled through Company Portal, Corporate ownership via a corporate device identifier added before enrolment. User-approved and supervised. On macOS 11 and later, user-approved enrolment is supervised. What ADE adds is Setup Assistant enrolment and a non-removable profile, and this Mac has neither, so a local admin could remove management. I describe it as "user-approved, supervised, removable".
