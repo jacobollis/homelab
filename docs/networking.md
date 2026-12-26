@@ -291,7 +291,7 @@ Two Tailscale behaviours that cost me time:
 
 ## Private names for home services
 
-Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy.
+Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy. Since late December so do small web apps on the NAS for personal records and a media archive, whose code Claude wrote ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)).
 
 - **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop of the time could not load them, which fitted its zone allowing only file sharing to the NAS.
 - **One wildcard certificate, from Let's Encrypt through acme.sh in DNS alias mode.** The personal domain's challenge name is a CNAME into the tenant domain's Cloudflare zone, so the NAS's existing one-zone token answers the challenge and nothing changes at the registrar at renewal. Staging first, then production. It went to DSM as a second certificate with its own name. I proved the default certificate untouched by reading what DSM's admin port served afterwards.

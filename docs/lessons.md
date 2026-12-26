@@ -452,3 +452,16 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **Drill an alert by breaking what the probe expects, with a timer that puts it back.**
 - **Check where a listing ends before reading absence from it.**
 - **Ping an address from the container before adding a ping tile.** A provider firewall can drop ICMP from a healthy node.
+
+## Dead rules, empty tiles and restore tests
+
+- **Run a new check over everything it applies to, on the day you learn it.** Fixing three dead rules and not checking the rest left seven more dead for sixteen days.
+- **Compare every rule's metric names with the metrics Prometheus holds.** A rule that reads a missing metric never fires and never complains.
+- **`for:` measures time only on a live reading.** A metric from a file rewritten now and then repeats its last value.
+- **Prometheus prints label matchers in alphabetical order.** Compare parsed expressions, not text.
+- **A Grafana tile with no data takes its lowest threshold's colour.** Map no data to grey with its own text.
+- **`or vector(0)` invents a reading.** Use an expression that is empty when the source is gone.
+- **Alertmanager sorts an alert into active or silenced only when it next handles its group.** Count the unsorted ones too.
+- **A test on a copy beside a live app must allow for the time between them.**
+- **A looser check needs cases that should fail.**
+- **A backup is proved by an app that serves it, not by a file that opens.**

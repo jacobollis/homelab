@@ -1,9 +1,14 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 23 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 26 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- Seven drive alert rules found reading metrics that do not exist, repointed and unit-tested, and a rule added for readings that stop updating. [Case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire).
+- The dashboard made to read right with the host off: no-data tiles grey, no invented readings, silenced alerts left out of the count. [Case study 52](case-studies.md#52-dashboard-tiles-that-showed-numbers-with-no-reading).
+- Small web apps on the NAS for personal records and a media archive, with nightly database copies and a restore of every app proved. [Case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup).
+- Alerts for a late offsite backup, stale drive readings, due dates, the web apps and their database copies, proved in unit tests. Two due-date alerts have reached Telegram.
+- The update script's first catch-up after a missed Saturday mailed OK. Its start time after boot was not read from the journal.
 - A work desktop, work02, on the RTX 5080, after a reset failure under the wrong driver. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
 - DMARC at quarantine, proved. [Case study 48](case-studies.md#48-a-dmarc-move-that-waited-for-reports-that-could-not-come).
 - Unknown platforms blocked by a new Conditional Access policy, CA006, proved report-only and On. [Case study 49](case-studies.md#49-blocking-sign-ins-from-unknown-platforms).
@@ -94,7 +99,7 @@ Open faults, known gaps and next work, as of 23 December 2026. Listed in priorit
 
 ## Monitoring and power
 
-1. Read the update script's first catch-up after a missed Saturday: it should start at least 10 minutes after boot.
+1. Fire the alerts added since 23 December through to Telegram, starting with the drive and offsite backup alerts. Most are proved in unit tests only.
 2. Read one backup report through the new mail path. The update script's reports already arrive by it.
 3. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
 4. Remove the per-container DNS workarounds now the NAS resolves through the gateway.

@@ -135,6 +135,7 @@ Synology DS1525+.
 - Runs the monitoring stack in Container Manager since December 2026 ([monitoring](monitoring-and-backups.md#monitoring-design)).
 - DSM's firewall read enabled and held no rules, so it filtered nothing. Its first rules, in December, admit Alertmanager's port from the Proxmox host alone. The gateway's zones remain the main network control in front of the NAS.
 - Reverse proxy for the home services on private names, with a wildcard certificate, and host of the landing page and the status feed ([networking](networking.md#private-names-for-home-services)).
+- Since late December, host of my own small web apps, each in its own container behind the same proxy and a password: personal records and a media archive, with code Claude wrote. One script copies their databases each night inside the offsite backup's scope, and a restore of every app is proved ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)).
 - Resolves through the gateway since December. Before that it used the ISP router, which my records missed for at least two months ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
 - Tailscale subnet router for the home LAN. It is not an exit node.
 - On its own UPS over USB, with DSM's UPS support enabled.

@@ -803,3 +803,55 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Then the storage alerts.** A host collector now writes thin-pool data and metadata use and each guest's newest backup time every 15 minutes. The three pool rules that had never fired ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)) now read real metrics, and three new rules cover backup age per guest and a stale collector. All were unit-tested before install. 42 rules in all.
 
 **Lessons.** An undo must check its backup before it opens the live file, and never sits beside the commands to run. After a Resolved, read the probe. Record a file's hash before changing it, so it can be rebuilt. Drill an alert by breaking what the probe expects, with a timer that puts it back.
+
+## 51. Seven drive alerts that could never fire
+
+**Context.** I was bringing the dashboard up to the day's monitoring changes. Before using a metric on a panel I check that it exists, and this time I ran the same check over every live alert rule: take each rule's expression, pull out the metric names, and compare them with the metric names Prometheus actually holds.
+
+**Found.** Seven of 42 rules read `smartctl_*` metrics that nothing exports: all five drive health rules and two of the four temperature rules. They had never fired and never could. In the readings held, no drive had a media error or a critical warning, so nothing was missed.
+
+**Why it lasted.** On 7 December three thin-pool rules turned out dead for the same reason ([case study 50](case-studies.md#50-an-undo-that-emptied-the-alert-rules)). I fixed those three and did not run the check over the rest of the file. The other seven stayed dead for sixteen more days.
+
+**Fix.** The rules now read the metrics the host's collectors do export: the NVMe health and wear values, and the drives' own temperature sensor read at every scrape. A temperature from a file the collector rewrites now and then would have repeated one hot reading until `for: 5m` passed by itself. The old rules failed the new test for all seven and the new ones passed all 13 cases. Against live data each found three drives and had not been true at any point in 14 days. After the write, 7 rules had changed, 35 were untouched, and none read a missing metric.
+
+**One more catch.** The installer compared the loaded expressions with the text it wrote and never found a match, because Prometheus prints label matchers in alphabetical order. On the stand-in it put the old rules back, as designed, and the comparison was fixed before the real install.
+
+**Then.** Five of the seven read files that a collector rewrites. If a collector stops, the rules keep reading the last healthy values. A new rule fires when either file is more than an hour old.
+
+**Not proven.** No drive alert has been fired through to Telegram. These rules are proved in unit tests only.
+
+**Lessons.** Run a new check over everything it applies to, on the day you learn it. `for:` measures time only on a live reading. Prometheus prints label matchers in its own order.
+
+## 52. Dashboard tiles that showed numbers with no reading
+
+**Context.** The host powers off overnight. During a reboot I took screenshots of the Grafana overview while the host was off.
+
+**What they showed.** Tiles with no data kept a coloured ground: drive health read green, UPS charge and Guests red. The firing alerts tile counted Prometheus's alerts, silenced ones included, so it read 3 in red under the overnight silence.
+
+**Found while building the fix.** Five tiles showed a number with nothing behind it. Host CPU read 73%, the last sample before the shutdown. Guests running read 0 in green and GPU present 0 in red, because `or vector(0)` turns no reading into a reading of 0. Storage used and backup coverage gaps kept their last value from a range query over 6 hours.
+
+**Fix.** Every stat and bar tile has a mapping for no data, with its own text and grey. Tiles that state the present use instant queries. Counts come from expressions that are empty when the source is gone and 0 only when it answers. Firing alerts counts Alertmanager's unsilenced alerts.
+
+**The first version was wrong, and the test showed it.** It counted only alerts Alertmanager had marked active. Alertmanager sorts an alert into active or silenced only when it next handles that alert's group, so two alerts sat unsorted for over 4 minutes while the tile read 0 in green with a real alert firing. The tile now shows the unsorted count beside it.
+
+**Tested.** Prometheus and Alertmanager at the live versions, with the live rules and captured readings, through the host off under a silence, the gateway down as well, Alertmanager stopped, and the host back with no GPU and every guest stopped. The tiles were drawn with Grafana's own panel code at the version in use, and the old dashboard reproduced the screenshots before the fix was tried. The installer refused weakened or broken versions of the file and put back damaged ones.
+
+**Proof.** Installed with the host off: the old count read 5, the new one 0, with five alerts silenced and 17 host tiles grey. With the host up, every tile showed a value and none was grey.
+
+**Lessons.** A tile with no data takes its lowest threshold's colour unless told otherwise. `or vector(0)` invents a reading. A range query with last not null shows an old reading as current. Grafana's tiles can be tested without a Grafana server.
+
+## 53. A restore test that failed on a good backup
+
+**Context.** The NAS hosts small web apps of my own: personal records and a media archive. Claude wrote the app code, the nightly backup script and the restore test. One script copies each app's database every night into a share inside the offsite backup's scope. Backups I have never restored prove nothing, so the test restores each copy into a fresh app and asks the app for its records.
+
+**The failure.** Four apps passed. The media archive failed: the app on the copy showed one more item than the copy held.
+
+**Cause.** The backup was good. The live app saved a new item after the copy was made. The test app shared the live app's media folder and took the new item in when it started. The test compared the restored app with the live one, so any item saved between the copy and the test failed it.
+
+**Fix.** Compare up to the copy's newest record, and count anything later on its own. The fix was reproduced first, with items arriving during the test: the old check failed the same way, the corrected one passed.
+
+**A looser check needs its own failing cases.** The corrected test was then run on four copies made bad on purpose: an old item missing, the ten newest missing, one item's text changed and one followed source missing. It failed on all four. The ten newest missing would have passed without a second rule: the copy must reach the newest record the live app held before the copy was made.
+
+**Proof.** A second run passed every line for all five apps, with every stored file named and none missing. The archive's restore steps were also rehearsed over a database damaged until the app would not start.
+
+**Lessons.** A test on a copy beside a live app must allow for the time between them. A looser check needs cases that should fail. A backup is proved by an app that serves it, not by a file that opens.
