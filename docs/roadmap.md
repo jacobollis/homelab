@@ -1,12 +1,19 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 26 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 29 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- One Microsoft sign-in for my own apps on the NAS, and their seven old passwords switched off. [Case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id).
+- Grafana and Open WebUI behind Entra ID, with a client secret shown on the way and replaced the same evening. [Case study 55](case-studies.md#55-a-client-secret-pasted-into-the-wrong-box).
+- A power page for the Proxmox host with a three-right token, in place of a phone app that signed in with a password. [Case study 56](case-studies.md#56-a-second-button-press-that-reset-a-windows-vm).
+- The commute app rebuilt on the NAS as a public transport planner, and three faults of its first two days fixed. [Case study 57](case-studies.md#57-a-live-feed-that-was-connected-and-empty).
+- One release script in place of fifteen installers. [Case study 58](case-studies.md#58-fifteen-installers-replaced-by-one-script).
+- A local model on work02 tried as a code writer against hidden tests. [Case study 59](case-studies.md#59-a-local-model-that-built-the-specs-mistake).
+- The gateway and the exit nodes read into Prometheus, outside services on a dashboard, a dashboard page for the phone and a page of read-only checks. [Monitoring](monitoring-and-backups.md#gateway-exit-nodes-and-outside-services).
 - Seven drive alert rules found reading metrics that do not exist, repointed and unit-tested, and a rule added for readings that stop updating. [Case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire).
 - The dashboard made to read right with the host off: no-data tiles grey, no invented readings, silenced alerts left out of the count. [Case study 52](case-studies.md#52-dashboard-tiles-that-showed-numbers-with-no-reading).
-- Small web apps on the NAS for personal records and a media archive, with nightly database copies and a restore of every app proved. [Case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup).
+- Small web apps on the NAS for personal records and a media archive, with nightly database copies and a restore of all five proved. [Case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup).
 - Alerts for a late offsite backup, stale drive readings, due dates, the web apps and their database copies, proved in unit tests. Two due-date alerts have reached Telegram.
 - The update script's first catch-up after a missed Saturday mailed OK. Its start time after boot was not read from the journal.
 - A work desktop, work02, on the RTX 5080, after a reset failure under the wrong driver. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
@@ -86,7 +93,7 @@ Open faults, known gaps and next work, as of 26 December 2026. Listed in priorit
 
 ## Open faults
 
-- None open.
+- The Autopilot lab VM ignores a shutdown request from Proxmox. It has no guest agent, so Proxmox can only press its power button, and Windows leaves no trace of the press. Shut it down from inside Windows until then. [Case study 56](case-studies.md#56-a-second-button-press-that-reset-a-windows-vm).
 
 ## Gateway roadmap
 
@@ -103,12 +110,14 @@ Open faults, known gaps and next work, as of 26 December 2026. Listed in priorit
 2. Read one backup report through the new mail path. The update script's reports already arrive by it.
 3. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
 4. Remove the per-container DNS workarounds now the NAS resolves through the gateway.
-5. A check that alerts when vault sync stops.
+5. Widen the vault sync check. It sees Syncthing stop, not Syncthing running without its network address.
 6. Optional: test the full UPS shutdown path at a time the host would be off anyway.
 7. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
 
 ## Security hardening
 
+- Prove that Entra refuses an unassigned account at the apps' sign-in, and decide whether that sign-in needs a Conditional Access policy of its own.
+- Remove the three Tailscale grants that served the commute app on the Mac mini, or keep the SSH one as a recorded decision.
 - A passkey for the admin account, once the authentication methods policy is checked.
 - Windows LAPS through Intune for the lab device, which currently has no local admin route by design.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.

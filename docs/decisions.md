@@ -74,7 +74,7 @@ Remediations needs Windows Enterprise per user. The portal lets any tenant tick 
 
 ## SAML SSO for the NAS is a learning exercise
 
-The NAS already has a password and TOTP. Entra SAML sign-in to it is for hands-on federation practice. It does not work yet, and nothing depends on it.
+The NAS already has a password and TOTP. Entra SAML sign-in to it is for hands-on federation practice. It does not work yet, and nothing depends on it. The apps on the NAS sign in through Entra by OpenID Connect instead, which does not touch DSM ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)).
 
 ## Single-variable changes on hardware faults
 
@@ -283,3 +283,23 @@ A separate policy for unknown platforms leaves the compliant-device policy as it
 ## DMARC moved without waiting for reports
 
 The wait for weeks of passing reports could never end, since nothing sends from the domain but Exchange Online, which already passed. A test message under the new policy is the proof, and `p=none` is the rollback. [Case study 48](case-studies.md#48-a-dmarc-move-that-waited-for-reports-that-could-not-come).
+
+## One sign-in for my apps, but no shared cookie
+
+One cookie for the whole domain would have been simpler. It would also have gone to every other service under that domain, on other machines. Each app gets its own cookie instead, after a signed ticket that is good once. The Microsoft account was chosen over passkeys because it also covers Grafana and Open WebUI. [Case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id).
+
+## The power page's token holds three rights
+
+The page that wakes the Proxmox host and starts its guests could have used an administrator's token. It holds see guests, start and stop guests, and shut the host down. The installer asks Proxmox what the token may do and stops unless the answer is exactly those three. [Case study 56](case-studies.md#56-a-second-button-press-that-reset-a-windows-vm).
+
+## Rules judge, a model only writes
+
+The page of checks uses fixed rules to decide what is wrong. A local model turns the finished list into two or three sentences. A model that judged would sometimes miss a fault and sound sure about it. [Monitoring](monitoring-and-backups.md#a-page-of-checks).
+
+## Outside services never page me
+
+Fourteen providers' status pages are on a dashboard with no alert behind them. An alert should ask for something I can do. [Monitoring](monitoring-and-backups.md#gateway-exit-nodes-and-outside-services).
+
+## One release script, not an installer per app
+
+An installer per change left a chain of undo steps that had to run in one order, and older installers that would have put old versions back. One script now carries every app and puts back only the one that fails. [Case study 58](case-studies.md#58-fifteen-installers-replaced-by-one-script).

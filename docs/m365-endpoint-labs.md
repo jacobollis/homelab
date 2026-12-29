@@ -27,6 +27,7 @@ Every lab follows the same pattern: record the state as found, change one thing,
 | Ubuntu 24.04 enrolment on a physical laptop, Linux compliance widened from RHEL | Complete, except the Conditional Access block on this device, not evidenced |
 | Remediations | Complete |
 | Separate admin account, daily account with no admin roles | Complete |
+| OpenID Connect sign-in for self-hosted apps, three app registrations | In use. Refusal of an unassigned account not yet evidenced |
 | Purview: sensitivity label, DLP, retention, eDiscovery | Complete except the retention label, published but not yet applied to a file |
 
 ## Tenant baseline
@@ -407,3 +408,20 @@ A 16-inch MacBook Pro, built to the [design above](#platform-sso-on-a-replacemen
 - On a Mac whose daily user is Standard, Homebrew casks install to `~/Applications`, so apps stay updatable without admin rights. Casks that ship a `.pkg` still need the admin account.
 
 Not done yet: the Company Portal website's recovery key path for the new Mac.
+
+## OpenID Connect sign-in for self-hosted apps
+
+In December I put my self-hosted apps behind Entra ID. There are three app registrations, all single tenant, with assignment required and one assigned user. I made the registrations, the consent and the assignments from written steps. Claude wrote the sign-in app and the install scripts. The settings below are as I made them. I have not read them back in the portal since.
+
+| Registration | Flow | Client secret | Permissions |
+|---|---|---|---|
+| Sign-in app for my own web apps | ID token by form post | None | `openid`, `profile` |
+| Grafana | Authorization code | Yes, 24 months | `openid`, `email`, `profile` |
+| Open WebUI | Authorization code | Yes, 24 months | `openid`, `email`, `profile` |
+
+- **The sign-in app needs no secret.** It only has to learn who signed in, and it calls no API. An ID token is enough. A secret would have to be stored and renewed.
+- **Grafana and Open WebUI do need one,** because each exchanges a code for tokens on its own server. They have a registration each, so either can be switched off alone.
+- **`User.Read` is removed** from all three. The portal adds it by default, and nothing here reads Graph.
+- **Assignment is not the only gate.** It does not bind a Global Administrator ([case study 28](case-studies.md#28-a-deny-test-that-passed-the-wrong-way)). The sign-in app also accepts one object ID in one tenant and refuses everyone else. Grafana and Open WebUI have no such second check, so an administrator could open them.
+
+Not evidenced yet: Entra refusing an account that is not assigned, and which Conditional Access policies applied to these sign-ins. Full write-ups in [case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id) and [case study 55](case-studies.md#55-a-client-secret-pasted-into-the-wrong-box).

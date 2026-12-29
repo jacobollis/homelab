@@ -465,3 +465,29 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **A test on a copy beside a live app must allow for the time between them.**
 - **A looser check needs cases that should fail.**
 - **A backup is proved by an app that serves it, not by a file that opens.**
+
+## Sign-in, secrets and rights
+
+- **To learn who someone is, an ID token is enough.** It needs no client secret, so there is nothing to store or renew.
+- **One sign-in does not need one cookie for the whole domain.** A ticket that is good once lets each app keep its own.
+- **Test a new sign-in in a private window.** An old cookie still opens the page and proves nothing.
+- **A page that sends no referrer sends `Origin: null` on its own forms.** An origin check refused the page's own sign-out button. A scripted test passed, and a real browser did not.
+- **Before closing a way in, search your own scripts for it.** A script of mine still used two of the passwords I had just switched off.
+- **Hide every box that stands beside a secret,** not only the secret's own.
+- **Replace a secret that was seen.** New one first, test it, then delete the old one.
+- **Prove a token's rights as an exact set.** A test that the allowed calls work says nothing about the rest.
+- **Read the list of rights before calling one too wide.**
+
+## Building and releasing small apps
+
+- **A stand-in must refuse what the real system refuses.** Mine kept a search path and a home folder that the real `sudo` drops, and hid two faults.
+- **Do not ship a fix on a cause that is not proved.** Read the guest's own log before the fix, not after it.
+- **A feed that is connected may carry nothing.** Count at the place where the data is used.
+- **Give every cache a limit in bytes on the day it is written.**
+- **Slow the first time and quick the second: look at the swap file before the code.**
+- **A queue for a slow service must not hold the app's workers.** Look at who waits, not only at what is slow.
+- **Count what is kept, not what is going on.** A test that counted work in progress put a good version back.
+- **A check that says no must say what it saw.**
+- **An older installer that still works is the dangerous one.** It puts back what it carries.
+- **Tests written from a spec cannot see the spec's mistake.** Run the build on real data.
+- **An unknown device in a reading is a question, not a bug.**

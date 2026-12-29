@@ -846,7 +846,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **The failure.** Four apps passed. The media archive failed: the app on the copy showed one more item than the copy held.
 
-**Cause.** The backup was good. The live app saved a new item after the copy was made. The test app shared the live app's media folder and took the new item in when it started. The test compared the restored app with the live one, so any item saved between the copy and the test failed it.
+**Cause.** The backup was good. The live app saved a new item after the copy was made. The test app shared the live app's media folder and took the new item in when it started. The check that failed compared the restored app with the copy it was started on, so any item saved between the copy and the test failed it. The comparison with the live app had passed.
 
 **Fix.** Compare up to the copy's newest record, and count anything later on its own. The fix was reproduced first, with items arriving during the test: the old check failed the same way, the corrected one passed.
 
@@ -855,3 +855,111 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Proof.** A second run passed every line for all five apps, with every stored file named and none missing. The archive's restore steps were also rehearsed over a database damaged until the app would not start.
 
 **Lessons.** A test on a copy beside a live app must allow for the time between them. A looser check needs cases that should fail. A backup is proved by an app that serves it, not by a file that opens.
+
+## 54. One sign-in for seven apps, through Entra ID
+
+**Context.** Seven small web apps on the NAS each had a password of their own. Every new app would have added another. I wanted one sign-in through my Microsoft tenant. Claude wrote the code, and I made the app registration, the consent and the assignment.
+
+**Design.**
+
+- A small sign-in app sends the browser to Entra ID and takes back an ID token. It uses OpenID Connect with no client secret, because it only needs to know who signed in.
+- It checks the token's signature, issuer, tenant, audience, nonce and times, then accepts one object ID and nobody else.
+- The app I was opening gets a signed ticket that works for that app only, once, within a minute. It then sets a cookie of its own.
+- One cookie for the whole domain was the first plan. It would also have been sent to services on other machines under the same domain, so I dropped it.
+- A backup password on the sign-in app covers a day when Microsoft or the internet is down. It gives one day, not thirty, and ten wrong tries block an address.
+
+**Tested before the install.** All seven apps ran in a rig with a stand-in for Entra ID. Ten kinds of bad answer were refused. A real browser then found what the scripted test had not. The Sign out button was refused, because a page that sends no referrer sends `Origin: null` on its own forms.
+
+**The first install stopped at its first line.** On the NAS, `sudo` drops the folder that holds Docker from the search path. The rehearsal had kept it. Nothing had changed. The rehearsal now uses the same bare environment, and the first script fails there too.
+
+**Proof.** I signed in through Microsoft. For each app, a good ticket opened it. A forged ticket, another app's, one from another window, a used one and an ended session did not.
+
+**Then the old passwords went.** The next day one command switched all seven off, with another command to bring them back. A script of my own that checks the apps still used two of them. That was found right after the lock and before the script's next run.
+
+**Not proved.** Entra itself refusing an account that is not assigned. I have not read which Conditional Access policies applied to the sign-in either.
+
+**Lessons.** To learn who someone is, an ID token is enough. A stand-in must refuse what the real system refuses. Before closing a way in, search your own scripts for it.
+
+## 55. A client secret pasted into the wrong box
+
+**Context.** Grafana and Open WebUI can use Entra ID directly. Each exchanges a code for tokens on its server, so each needs a client secret. I made one app registration per service, so either can be switched off alone. A script asked for each client ID and secret, tried them against Microsoft, installed them and tested the result.
+
+**A first stop.** The script did not find its own files. On the NAS, `sudo` changes the home folder to root's, and the rehearsal's stand-in had kept mine. This was the same kind of fault as the search path the day before ([case study 54](#54-one-sign-in-for-seven-apps-through-entra-id)).
+
+**The exposure.** On the next run I pasted Open WebUI's secret into the box for its client ID. That box showed what was typed. So the secret was on the screen, in the script's results file in my synced notes, and in the chat with Claude.
+
+**Response.** Claude found it while reading the results file. The line was removed, and no other text file in the notes held it. I made a new secret, the script tested and installed it, and I deleted the old one in Entra. The new secret was live 12 minutes after the first.
+
+**What limited it.** The registration has no permission beyond the sign-in, and one user is assigned to it.
+
+**Change.** Both boxes are hidden now. The client ID is shown only after Microsoft has accepted the pair. Results are searched for secrets before they are kept.
+
+**Not evidenced when this was written.** My own sign-in at both services in a browser. The script proved that Microsoft accepts each pair, and that each service sends the browser to the right tenant with its own client ID and return address.
+
+**Lessons.** Hide every box that stands beside a secret. A secret that was seen is replaced, not explained. New one first, test it, then delete the old one.
+
+## 56. A second button press that reset a Windows VM
+
+**Context.** I used a phone app to wake the Proxmox host and start its guests. It signed in with a password. A small page on the NAS took its place, with an API token.
+
+**The token.** Claude first advised against a button that shuts the host down, saying it needed wider rights. That was wrong. Proxmox has one right for exactly that. The token holds three: see guests, start and stop guests, and shut the host down. The installer asks Proxmox what the token may do and compares the answer with those three. In rehearsal the token was given one right too many, and the installer put everything back.
+
+**Waking the host.** A container on Docker's own network cannot send a wake packet to the LAN, because the broadcast is not passed on. The page shares the NAS's network instead and listens on loopback only. A capture on the NAS showed the packet leaving with the host's address in it.
+
+**The fault.** The Autopilot lab VM did not shut down from the page. It has no guest agent, by design, so Proxmox can only press its virtual power button. Claude took a sleeping display for the cause and wrote a fix that pressed the button a second time. I installed it.
+
+**What happened.** Within seconds of the second press Windows was reset hard. Its System log held events 41 and 6008, and no shutdown event. The fix was undone about ten minutes after it went in.
+
+**The next explanation was wrong too.** Fast Startup was the second theory. The log ruled it out: Windows had never begun a shutdown. Two earlier single presses had left no trace at all.
+
+**State.** Shutting the host down from the page and waking it the next morning both worked. A guest start from it is not evidenced yet. The lab VM is still open, and I shut it down from inside Windows. If that VM stays, the guest agent goes in, installed in Windows first and enabled in Proxmox after that.
+
+**The page was suspected once more.** The next afternoon the host went off by itself. The page's log held nothing for that minute. The host's journal read `Power key pressed short.` Most likely I had knocked the case. A short press does nothing now.
+
+**Lessons.** Do not ship a fix on a cause that is not proved. Read the guest's own log before the fix. Never turn an ignored request into force. Prove a token's rights as an exact set.
+
+## 57. A live feed that was connected and empty
+
+**Context.** My commute app ran on the Mac mini. In December it was rebuilt on the NAS as a door-to-door public transport planner, with an open-source routing engine in a second container. Claude wrote the code, I ran the installs. Its first two days brought three faults.
+
+**The feed.** Every check said the live train feed was connected, and my notes said live delays reached the planner. A count at the planner showed no train in it at all. The app could match a live message to a trip only through a daily file from the supplier, and that file had stopped coming on 24 December. The timetable build now leaves its own index of trains by number and day. The planner held 1,608 live trains after the fix, and the installer tests that number.
+
+**The memory.** The app had grown to 8.1 GB and the NAS's swap was full. A first route to a new place took 15 seconds. The routing engine was fine. Its data had been pushed out to the hard drives by the other container. The likely cause was a cache with no limit: every bus on the map loaded its line's timetable and kept it. The cache has a limit in bytes now, and both containers have memory limits. The next morning, after eleven hours, the app held 1.8 GB with no swap. First routes took between 0.2 and 2.9 seconds right after the fix.
+
+**The map.** That evening stops and stations took a minute to appear. I suspected the smaller memory. It was a queue. The service for ship positions takes one question every 3.5 seconds, and every move of the map put another request in line. Each one held one of the app's 40 workers, so once all 40 waited, everything else waited as well. In a test rig 80 quick moves held everything up for 120 seconds. Now only the newest view waits and older ones are told to come back. The same test gives 0.02 seconds. On the NAS the slowest answer during forty quick moves was 239 ms. The old version was not timed there.
+
+**Lessons.** A feed that answers is not a feed that carries anything, so count where the data is used. Give every cache a limit on the day it is written. Look at who waits, not only at what is slow.
+
+## 58. Fifteen installers replaced by one script
+
+**Context.** Each change to the NAS apps came with its own installer and undo. By 28 December five of them had to be undone in one fixed order. Six carried older versions of an app and would have put them back if run again.
+
+**Change.** One script now carries every app, the landing page and the alert rules. It knows the version before and after of every file and stops if a live file is neither. For each app it keeps the running version, starts the new one, signs in, tests it and counts its records. An app that fails is put back by itself and the others go on. It replaced fifteen scripts and ran eleven times on its first day. After each run the live files were read back and compared with what was built.
+
+**A good version put back by a bad test.** On one run 17 of 18 parts passed. The media archive had been put back because a count read 1 before and 0 after. The test had counted what the app was busy with at that second. That list is out of the count now, and the corrected script passed 18 of 18 eight minutes later.
+
+**A file that did not change.** The evening before, an update had failed twice on one app. The first message said the app had not started, although its own log said it had. Claude guessed at a slow start and gave it more time. The second run named the file. Docker on the NAS had taken a script for unchanged, because one digit had changed and its size and date had not. Every file that goes into an image now carries the time of the build.
+
+**What the rehearsal hid.** Every release first runs on a stand-in for the NAS, failures and undo included. The stand-in was too kind three times. Its `sudo` kept the search path, then the home folder, and its Docker noticed the changed file. It now behaves as the NAS does in all three.
+
+**Still open.** The restore test, which covers eight of the apps, ran on 29 December. Every copy could be used but one, where the test's container lacked a setting that the real one has. The test is corrected and has not been run again on the NAS.
+
+**Lessons.** Many small installers are a debt. An older script that still works is the dangerous one. Count what is kept, not what is going on. A check that says no must say what it saw.
+
+## 59. A local model that built the spec's mistake
+
+**Context.** work02 runs Strata, a local AI app that splits a model between the RTX 5080 and RAM. I wanted to know whether a local model could write code while Claude wrote the spec, the hidden tests and the review.
+
+**Choosing the model.** Published scores pointed at Qwen3.8-Flash-Next. On one task of my own with 24 hidden tests, Mistral 5 Nano passed 24, Qwen4-35B-A3B 23 and Qwen3.8-Flash-Next 10.
+
+**Trial 1, a change to a running app.** Ten new tests. The live code passed 2, and Mistral's version 10 at the first try. It went live that evening with the app's next update.
+
+**Trial 2, a new page.** It reads my notes and sorts the open items by date. It passed 21 of 21 hidden tests at the first try. On the real file, nine of the ten items under Due now were not due. The spec had counted every mention of the day's date. The tests came from the same spec, so they could not see it.
+
+**Trial 3, the correction.** 23 of 23 at the first try. The page was then compared with Claude's own version of it over 400 different days on the real file, and the two agreed on every one.
+
+**Verdict.** The split works, and for a page this small it saved nothing. The spec ran to about 6,600 characters and Claude's own page to about 5,000. It is worth using where the code is much longer than its description. Installers, sign-in and anything on live data stay with Claude, and every answer gets the tests and a review.
+
+**Limits.** One task chose the model, and three small trials tested the split. That is a start, not a benchmark.
+
+**Lessons.** Test models on your own task. Tests written from a spec cannot see the spec's mistake, so run each build on real data before trusting it.

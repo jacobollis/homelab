@@ -6,19 +6,20 @@ Since December 2026 the monitoring stack runs on the NAS, off the host it watche
 
 | Component | Role |
 |---|---|
-| Prometheus | Scrapes the host, the Proxmox API, the NAS, llm01, the GPU exporter and the UPS exporter. Listens on the NAS's loopback only |
+| Prometheus | Scrapes the host, the Proxmox API, the NAS and its web apps, llm01, the GPU exporter, the UPS exporter, the gateway reader and the exit nodes. Listens on the NAS's loopback only |
 | Alertmanager | Routes alerts to a Telegram bot. The NAS firewall admits its port from the Proxmox host alone |
 | blackbox_exporter | HTTP, TLS and ICMP probes |
 | Proxmox exporter | Guest and storage state from the Proxmox API |
-| Grafana | One dashboard behind the NAS's reverse proxy on a private name, with a read-only viewer account |
+| Grafana | Five dashboards behind the NAS's reverse proxy on a private name: the overview, the network, the exit nodes, outside services and a page for the phone. Microsoft sign-in since 29 December, and a read-only viewer account |
+| Gateway reader | A small read-only exporter for the UniFi gateway (below) |
 | Healthchecks.io | An external dead-man's switch on the alert path |
 | Status feed | A read-only summary for phone widgets (below) |
 
 The containers run in Synology's Container Manager, pinned to the versions mon01 ran. Data lives in named volumes, because the share's access control refused writes by the containers' user. Rule edits reload with SIGHUP. The two main config files are bind-mounted as single files, so after editing either I restart that container and read the file inside it: an in-place edit replaces the file, and the container keeps the old one.
 
-56 rules, covering the alert path itself, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage and age, certificates, NVMe bus drops, NVMe kernel errors, the gateway, silences, the mail domain's MX record, the status feed, the offsite backup, stale readings, due dates, and the web apps on the NAS and their nightly database copies.
+73 rules, covering the alert path itself, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage and age, certificates, NVMe bus drops, NVMe kernel errors, the gateway, silences, the mail domain's MX record, the status feed, the offsite backup, stale readings, due dates, vault sync, the switch ports, the exit nodes, and the web apps on the NAS and their nightly database copies.
 
-How each alert is proved has changed. The earlier alerts were proved end to end: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December every new or changed rule is unit-tested with promtool against data that should and should not fire it, and the old rule is run through the same test first. Most rules added since 23 December are proved in unit tests only. Of those, the MX record and status feed alerts were drilled through to Telegram, and two due-date alerts have reached it on real dates. The rest have not been seen on the phone. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)). A rule can also read a metric that does not exist and never fire at all ([case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire)).
+How each alert is proved has changed. The earlier alerts were proved end to end: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December every new or changed rule is unit-tested with promtool against data that should and should not fire it, and the old rule is run through the same test first. Most rules added since 23 December are proved in unit tests only. Of those, the MX record and status feed alerts were drilled through to Telegram, and two due-date alerts and one for the media archive have reached it on real events. The rest have not been seen on the phone. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)). A rule can also read a metric that does not exist and never fire at all ([case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire)).
 
 ### Drive-fault detection
 
@@ -69,7 +70,7 @@ blackbox_exporter probes the task manager, Khoj, Open WebUI and Ollama over HTTP
 
 ### Dead-man's switches
 
-- Alertmanager pings a Healthchecks.io check every minute through a dedicated watchdog route. If the monitoring stack dies, the pings stop and Healthchecks alerts.
+- Alertmanager pings a Healthchecks.io check every two minutes through a dedicated watchdog route. An earlier version of this page said every minute. The route's interval is a minute, but a repeat interval equal to the group interval sends on every second tick. If the monitoring stack dies, the pings stop and Healthchecks alerts.
 - Until December the NAS also ran a scheduled task every minute that requested the Proxmox web UI and pinged a second check. It read every nightly power-off as an outage. It is retired, not taught about planned downtime: it ran on the NAS, inside the alert path's own failure domain, and the host exporter's down alert covers a host outage while honouring the shutdown silence ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
 
 Healthchecks checks are rotated without a gap: create the new check, repoint the config, confirm it goes green, then delete the old one.
@@ -87,20 +88,42 @@ Since December the silence lifts only after three counts in a row, 20 seconds ap
 A Claude widget on my phone can fetch only HTTPS on port 443 from hosts I list, and can hold no token. So it cannot ask Prometheus, which listens on loopback, Alertmanager behind the firewall, Grafana or Healthchecks.io. One read-only feed on the NAS answers for all of them.
 
 - Standard-library Python in its own container: read-only root, every capability dropped, an unprivileged user, no new privileges, listening on loopback only.
-- It reads Prometheus and Alertmanager on loopback and returns a verdict (all good, N firing, asleep, host down, no data), seven areas, the firing alerts, storage use, and due dates from the certificate probes plus a small hand-kept file. Addresses in alert text are masked. It holds no credential.
+- It reads Prometheus and Alertmanager on loopback and returns a verdict (all good, N firing, asleep, host down, no data), eight areas, the firing alerts, storage use, and due dates from the certificate probes and my task app. Addresses in alert text are masked. It holds no credential.
 - The NAS's reverse proxy publishes it on the NAS's own name on 443, reachable from the LAN and the tailnet, not the internet.
 - Tested against a mock Prometheus and Alertmanager in four cases before install: healthy, one alert firing, the host asleep under its silence, and both servers unreachable.
 
-Two widgets read it: a status ring with one segment per area, and an expiries calendar. Faults on the way: the first build served the feed on another port and the widget's own checker refused it. The expiries widget read date-only values as UTC midnight and showed them a day early west of UTC, caught under test before the widget was created. A widget only appears in the phone's list after its artifact is opened in the Claude app there and its access approved.
+The first two widgets to read it were a status ring with one segment per area, and an expiries calendar. Faults on the way: the first build served the feed on another port and the widget's own checker refused it. The expiries widget read date-only values as UTC midnight and showed them a day early west of UTC, caught under test before the widget was created. A widget only appears in the phone's list after its artifact is opened in the Claude app there and its access approved.
 
 ### Record, feed and storage alerts
 
 Added in December ([case study 50](case-studies.md#50-an-undo-that-emptied-the-alert-rules)):
 
 - **MX record.** A DNS probe asks two public resolvers for the tenant domain's MX record. The alert fires only when both answer wrong, so one resolver's fault does not page me. It catches a deleted or changed record, the failure that happened in October.
-- **Status feed.** A probe of the feed's health endpoint, so the widgets are no longer the only sign it stopped.
+- **Status feed.** A probe of the feed itself, so the widgets are no longer the only sign it stopped. It first asked the health endpoint, which said ok even when the feed failed.
 - **Thin pools and backup age.** A host collector writes each pool's data and metadata use and each guest's newest backup time every 15 minutes. The three pool rules, which had never fired, now read real metrics. New rules fire when a container's newest backup is over 2 days old, a VM's over 8 days, or the collector's file goes stale.
 - Both probes and the storage rules were proved: the probes by a drill through to Telegram, the rules in unit tests.
+
+### Gateway, exit nodes and outside services
+
+Added on 29 December. The alerts here are proved in unit tests. None is confirmed on Telegram yet.
+
+- **The gateway is read by a small exporter of its own.** Standard-library Python, reading the UniFi API with a local account that can only view. The password is sent only to the machine whose certificate it already knows.
+- **It keeps totals, not names.** The gateway's front page also returns device names, hardware addresses and the public address. None of that is stored.
+- **It found a device my notes did not hold.** The gateway listed four devices and I had recorded three. The fourth was a borrowed switch, adopted and sitting unplugged. The lost-device alert fired for it, so that rule now needs the device to have been seen in the last 14 days.
+- **The exit nodes run node_exporter on their tailnet address only,** and one Tailscale grant lets the NAS read them.
+- **Seven alerts:** the reader itself, a switch port that loses its link, a lost UniFi device, intrusion prevention switched off, an exit node down, the NAS's own tailnet link, and a full exit node disk.
+- **Outside services are shown and never alert.** The status feed reads the public status pages of 14 services I depend on. A provider's outage is nothing I can repair.
+
+### Alerts that open tickets
+
+An alert that has fired for an hour opens a ticket in my task app. The ticket closes itself 15 minutes after the alert has gone, unless I wrote in it. Nothing is concluded while the watchdog is missing, or from a host alert while the host is off. Proved with a made-up alert, not yet with a real one.
+
+### A page of checks
+
+A page on the NAS runs about 55 read-only checks when I open it: alerts, every app at its own port and through the proxy, certificates, backups, the network and the lab. What is wrong comes first.
+
+- **Rules decide. A model only writes.** Fixed rules judge each check. If something is wrong, llm01 gets the finished list and writes two or three sentences. It can be wrong about a cause, but it cannot hide or invent a finding.
+- **It can only look.** The checks run in a read-only container as a user with no rights, with no key and no host login. The first plan was a root task on the NAS. A reader that already existed could see everything it needed.
 
 ### Backup coverage check
 
@@ -116,7 +139,7 @@ Listed so they are not mistaken for coverage:
 
 - **Mail delivery.** The MX record is checked. Delivery itself is not, and nothing alerts if the host's reports stop arriving. They bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
-- **Vault sync.** Nothing alerted during a nine-day sync outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). No check is built yet. Until then I read each device's last-seen time on the NAS weekly.
+- **Vault sync, in part.** An alert since 29 December fires when Syncthing on the NAS stops answering. It would not have caught the nine-day outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)), when Syncthing ran and its network address was gone. I still read each device's last-seen time on the NAS weekly.
 
 ## Backups
 

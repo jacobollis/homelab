@@ -256,12 +256,14 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 | 6 | removed | | | Desktop to the Mac mini's relay service, removed with the desktop in December. The number is not reused |
 | 7 | removed | | | Desktop to the NAS for vault sync, removed with the desktop. The number is not reused |
 | 8 | members | `tag:exit-node` | TCP 22 | Tailscale SSH to the exit nodes, and nothing else on them |
-| 9 | members | Mac mini | TCP 443 | One small web app, published to the tailnet only over HTTPS. The container listens on localhost, so nothing on the LAN reaches it |
-| 10 | MacBook | Mac mini | TCP 22 | SSH for deploys to the Mac mini, from one named device only, so the phones get no SSH path |
+| 9 | members | Mac mini | TCP 443 | One small web app, published to the tailnet only over HTTPS. The app moved to the NAS on 27 December, so nothing uses this now. Due for removal in January, once the old copy is no longer the rollback |
+| 10 | MacBook | Mac mini | TCP 22 | SSH to the Mac mini, from one named device only, so the phones get no SSH path. It was for deploys of the app in grant 9. Whether to keep it is decided in January |
+| 11 | NAS | Mac mini | TCP 443 | The landing page's status dot for the app in grant 9. Due for removal with it |
+| 12 | NAS | `tag:exit-node` | node_exporter | Prometheus on the NAS reads the exit nodes. Added 29 December. The install fails if my own Mac can read them too |
 
 Design points:
 
-- **No grant lets infrastructure reach other infrastructure.** A compromised container cannot use the tailnet to move sideways. This had a cost I accepted while monitoring ran in its own container: it could not reach the NAS by its tailnet address, so its certificate probe resolved the NAS through a local hosts entry instead.
+- **No grant lets infrastructure reach other infrastructure.** A compromised container cannot use the tailnet to move sideways. The NAS alone has three narrow grants out of its zone, 5, 11 and 12, each to named ports. This had a cost I accepted while monitoring ran in its own container: it could not reach the NAS by its tailnet address, so its certificate probe resolved the NAS through a local hosts entry instead.
 - **Untrusted VMs get internet only.** Until December the desktop also had grants 6 and 7, scoped to named hosts through aliases in the policy's `hosts` block. Both went with it in one save, with the alias. The other grants keep their numbers, because my notes cite grants by number.
 - **An untrusted VM stays tagged on purpose.** Untagged, it would join `autogroup:member` and gain full reach into infrastructure under grant 1. A Tailscale device loses member status the moment it carries any tag, so tagging is how its reach is cut down.
 - **My own devices cannot reach each other** except through grants 9 and 10, each scoped to one destination and one port.
@@ -291,12 +293,13 @@ Two Tailscale behaviours that cost me time:
 
 ## Private names for home services
 
-Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy. Since late December so do small web apps on the NAS for personal records and a media archive, whose code Claude wrote ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)).
+Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy. Since late December so do twelve small web apps on the NAS, whose code Claude wrote ([architecture](architecture.md#nas)).
 
 - **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop of the time could not load them, which fitted its zone allowing only file sharing to the NAS.
 - **One wildcard certificate, from Let's Encrypt through acme.sh in DNS alias mode.** The personal domain's challenge name is a CNAME into the tenant domain's Cloudflare zone, so the NAS's existing one-zone token answers the challenge and nothing changes at the registrar at renewal. Staging first, then production. It went to DSM as a second certificate with its own name. I proved the default certificate untouched by reading what DSM's admin port served afterwards.
 - **A lookup that proved nothing.** My first check of the challenge record, asked of the registrar's usual nameserver, returned nothing. The domain sits on the registrar's premium DNS, with other nameservers. Ask for the NS records before querying a nameserver.
-- **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. Khoj's setting guards only its Django admin, not its API. Each backend still answers on its own address, the fallback when the NAS is down.
+- **A private name is not a sign-in.** My own apps open through one Microsoft sign-in since 28 December, and Grafana and the chat front end have one of their own since the 29th ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)). A few small feeds for phone widgets stay open to the LAN and the tailnet on purpose, because a widget cannot hold a credential.
+- **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. The task manager's name went to its replacement on the NAS on 28 December. Khoj's setting guards only its Django admin, not its API. Each backend still answers on its own address, the fallback when the NAS is down.
 - **The landing page** is Homepage, pinned by digest, bound to the NAS's loopback, with its allowed-host check on and no Docker socket.
 - **Watched like the others.** The wildcard has had its own certificate probe since 22 December, so its expiry and a failed read both alert.
 

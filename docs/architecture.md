@@ -27,6 +27,7 @@ The host is powered off overnight to save electricity. That decision has consequ
 - Unplug test: the UPS went on battery, NUT logged it, runtime read about 60 minutes at 11 percent load, and the on-battery alert reached Telegram on a three-minute pull.
 - Known limit: the ISP router is not on the UPS, so in a house-wide outage the internet goes too and no alert can leave until power returns.
 - The firmware is set to power on when mains returns, read on its own settings screen, so the host should boot by itself when the UPS restores its outlets. Not yet tested: the full shutdown path end to end, which would prove that too.
+- A short press of the case's power button does nothing since 29 December. A press that day, most likely a knock, shut the host down cleanly. The host's journal named the button. Holding it still cuts the power, because that is the board's own function.
 
 ## GPU passthrough
 
@@ -75,7 +76,7 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 |---|---|---|
 | 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
 | 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | tasks01, khoj01, chat01 (the desktop and test VMs until December) |
-| 1 TB NVMe | `edit-nvme` thin pool | work02 (the editing VM until December) |
+| 1 TB NVMe | `edit-nvme` thin pool | work02 and its model disk (the editing VM until December) |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
 - `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected. Its volume group has no free space, so the pool cannot autoextend, and I watch data and metadata use with `lvs` rather than assuming headroom.
@@ -98,14 +99,14 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 |---|---|---|---|
 | llm01 | Ubuntu 24.04 | RTX 5070 Ti | Headless Ollama, `gpt-oss:20b` as the main model with a 32K context. Also hosts Stable Diffusion WebUI Forge, which is stopped unless needed because it competes for VRAM. |
 | win11-ap01 | Windows 11 Pro 26H2 | none | Intune lab device on its own Lab VLAN and firewall zone. Registered with Autopilot, Entra joined, enrolled, compliant, BitLocker on, Defender onboarded. Disposable by design. |
-| win11-ap02 | Windows 11 | none | An empty shell for MD-102 labs, not yet started. |
-| work02 | Kubuntu 26.04 | RTX 5080 | A simple work desktop on the TV, on the Untrusted VLAN, made awkward to game on: a small disk, no controller, no admin rights for the daily account, and a gateway block on game and social sites. Not on the tailnet, no backup ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)). |
+| win11-ap02 | none installed | none | An empty shell for MD-102 labs. |
+| work02 | Kubuntu 26.04 | RTX 5080 | A simple work desktop on the TV, on the Untrusted VLAN, made awkward to game on: a small system disk, no controller, no admin rights for the daily account, and a gateway block on game and social sites. Not on the tailnet, no backup ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)). Since 27 December it also runs Strata, a local AI app that keeps part of a model on the card and the rest in RAM. For that it has 80 GB of RAM and a second disk for model files ([case study 59](case-studies.md#59-a-local-model-that-built-the-specs-mistake)). |
 
 ### Containers (LXC)
 
 | Name | Role |
 |---|---|
-| tasks01 | Vikunja task manager |
+| tasks01 | Vikunja task manager. I never came to use it, because it is off when the host is. A task app on the NAS took its place on 28 December, and the container is due for removal. |
 | khoj01 | Khoj, a self-hosted search and chat over my Obsidian vault. Chat runs on llm01 over the LAN. Search embeddings run locally in the container. |
 | chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. Open WebUI is pinned to a release tag and updated as a deliberate change, after a container backup and a cold copy of its database. A text-to-speech sidecar in the same compose stack reads answers aloud in Norwegian for listening practice. It publishes no port, so only Open WebUI can reach it, and it runs on CPU, leaving llm01's VRAM alone. |
 
@@ -135,7 +136,10 @@ Synology DS1525+.
 - Runs the monitoring stack in Container Manager since December 2026 ([monitoring](monitoring-and-backups.md#monitoring-design)).
 - DSM's firewall read enabled and held no rules, so it filtered nothing. Its first rules, in December, admit Alertmanager's port from the Proxmox host alone. The gateway's zones remain the main network control in front of the NAS.
 - Reverse proxy for the home services on private names, with a wildcard certificate, and host of the landing page and the status feed ([networking](networking.md#private-names-for-home-services)).
-- Since late December, host of my own small web apps, each in its own container behind the same proxy and a password: personal records and a media archive, with code Claude wrote. One script copies their databases each night inside the offsite backup's scope, and a restore of every app is proved ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)).
+- Since late December, host of twelve small web apps of my own, each in containers of its own behind the same proxy: personal records, planning, a media archive, a public transport planner and a power page for the Proxmox host. Claude wrote the code. They run as an unprivileged user with a read-only root and every capability dropped, and listen on loopback only.
+- One sign-in opens them all, through Entra ID ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)).
+- One script installs, tests and rolls back every app ([case study 58](case-studies.md#58-fifteen-installers-replaced-by-one-script)).
+- Their data is in the offsite backup's scope. The apps with a database have it copied into the backed-up share first, and the others keep their files there. A restore was proved for the first five apps on 26 December ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)). On 29 December the same test covered eight, and all passed but one. That one failed through a fault in the test, since corrected and not yet run again.
 - Resolves through the gateway since December. Before that it used the ISP router, which my records missed for at least two months ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
 - Tailscale subnet router for the home LAN. It is not an exit node.
 - On its own UPS over USB, with DSM's UPS support enabled.
