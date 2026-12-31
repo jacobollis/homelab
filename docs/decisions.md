@@ -74,7 +74,7 @@ Remediations needs Windows Enterprise per user. The portal lets any tenant tick 
 
 ## SAML SSO for the NAS is a learning exercise
 
-The NAS already has a password and TOTP. Entra SAML sign-in to it is for hands-on federation practice. It does not work yet, and nothing depends on it. The apps on the NAS sign in through Entra by OpenID Connect instead, which does not touch DSM ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)).
+The NAS already has a password and TOTP. Entra SAML sign-in to it is for hands-on federation practice. It works since 30 December, and nothing depends on it. The local sign-in stays. DSM asks for no second factor on this route, so a policy of its own has Entra ask for MFA each time ([case study 60](case-studies.md#60-a-saml-sign-in-that-failed-on-a-missing-signature)). The apps on the NAS sign in through Entra by OpenID Connect instead, which does not touch DSM ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)).
 
 ## Single-variable changes on hardware faults
 
@@ -130,7 +130,7 @@ work01 and edit01 already carried `tag:untrusted` on the tailnet: internet, plus
 
 ## Discord is blocked with Block, not Reject
 
-Block drops silently. On my own desktop that is fine, and it gives a probe nothing to read. For a client's users I would use Reject or a block page, so nobody mistakes a policy for a fault.
+Block drops silently. On my own desktop that is fine, and it gives a probe nothing to read. For a client's users I would use Reject or a block page, so nobody mistakes a policy for a fault. Discord came off the list in December. The policy still uses Block.
 
 ## The mDNS proxy is scoped to two networks and one service
 
@@ -274,7 +274,7 @@ Lifting the silence on a timer would just move the race. Lifting it when the hos
 
 ## The work desktop is awkward to game on, not locked down
 
-work02 has a small disk, no controller, no admin rights for the daily account, no snap store, and a gateway block on Discord, Steam, Roblox and Instagram. The GPU still runs any game that gets past those, and I accept that. The point is friction for me, not a control against an attacker. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
+work02 has a small disk, no controller, no admin rights for the daily account, no snap store, and a gateway block on a few game and social sites. The GPU still runs any game that gets past those, and I accept that. The point is friction for me, not a control against an attacker. [Case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown).
 
 ## Unknown platforms get their own block, not a wider CA001
 
@@ -303,3 +303,19 @@ Fourteen providers' status pages are on a dashboard with no alert behind them. A
 ## One release script, not an installer per app
 
 An installer per change left a chain of undo steps that had to run in one order, and older installers that would have put old versions back. One script now carries every app and puts back only the one that fails. [Case study 58](case-studies.md#58-fifteen-installers-replaced-by-one-script).
+
+## The local model keeps Ollama's port
+
+When a new engine took over on llm01, a small translator took Ollama's port and nothing else changed: no app, no firewall rule, no probe. It also keeps Ollama useful as the spare, because the callers cannot tell the two apart. The cost is one more small program to look after, and an alert to say which engine is running. [Case study 61](case-studies.md#61-a-new-engine-behind-the-old-port).
+
+## Private notes go to the local model only
+
+My notes app answers questions through llm01 and has no switch that would send them to a hosted model. Other apps have such a switch, because a line for the task list is a different matter. Leaving the switch out means no wrong press can send private notes away. The cost is that questions get no answer while the host is off.
+
+## Khoj was replaced, not repaired
+
+A repair would have meant finding out why its index had stopped, then trusting it again. An app that already read the vault could do the reading and the searching on the NAS, which does not sleep. It had to pass ten questions with known answers before Khoj went. [Case study 63](case-studies.md#63-a-forced-sync-that-emptied-the-index).
+
+## The agent's filing tool stays closed until its approval is proved again
+
+The approval worked under one runtime and did not exist under the next. The tool is useful and not needed, so it stays on the deny list until deny, no answer and allow once have each been seen on the real agent. [Case study 62](case-studies.md#62-an-approval-that-belonged-to-the-runtime).

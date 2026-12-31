@@ -28,6 +28,7 @@ Every lab follows the same pattern: record the state as found, change one thing,
 | Remediations | Complete |
 | Separate admin account, daily account with no admin roles | Complete |
 | OpenID Connect sign-in for self-hosted apps, three app registrations | In use. Refusal of an unassigned account not yet evidenced |
+| SAML sign-in to the NAS, with a policy that asks for MFA each time | In use. The policy and the refusal of an unassigned account not yet tested |
 | Purview: sensitivity label, DLP, retention, eDiscovery | Complete except the retention label, published but not yet applied to a file |
 
 ## Tenant baseline
@@ -99,6 +100,10 @@ All users except break-glass and the service mailbox, Office 365, iOS only, brow
 ### CA006: block unknown platforms
 
 Added in December. Any platform, excluding Android, iOS, Windows, macOS and Linux, grant block, break-glass excluded. A sign-in that Entra cannot place on a platform met neither CA001 nor CA002 before. Proved report-only first, then On: a sign-in with a Chrome OS user agent was refused with 53003 and CA006 the only policy reading Failure. The Edge user agent override did not change the platform Entra read, so the first rig proved nothing ([case study 49](case-studies.md#49-blocking-sign-ins-from-unknown-platforms)).
+
+### CA007: ask again at the NAS
+
+Added on 30 December for the [SAML sign-in to the NAS](#saml-sign-in-to-the-nas). My daily account, that one app, grant MFA, session sign-in frequency Every time. The NAS asks for no second factor when Entra signs me in, so Entra has to. It went straight to On. Microsoft allows five minutes of clock skew, so a test needs a longer wait between two sign-ins. That test is still owed.
 
 ## macOS
 
@@ -424,4 +429,24 @@ In December I put my self-hosted apps behind Entra ID. There are three app regis
 - **`User.Read` is removed** from all three. The portal adds it by default, and nothing here reads Graph.
 - **Assignment is not the only gate.** It does not bind a Global Administrator ([case study 28](case-studies.md#28-a-deny-test-that-passed-the-wrong-way)). The sign-in app also accepts one object ID in one tenant and refuses everyone else. Grafana and Open WebUI have no such second check, so an administrator could open them.
 
+I signed in to Grafana and Open WebUI with Microsoft the evening they were set up, and my old chats were there. By the end of December the iPhone and a Mac had signed in to my own apps as well.
+
 Not evidenced yet: Entra refusing an account that is not assigned, and which Conditional Access policies applied to these sign-ins. Full write-ups in [case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id) and [case study 55](case-studies.md#55-a-client-secret-pasted-into-the-wrong-box).
+
+## SAML sign-in to the NAS
+
+An enterprise app from July lets me sign in to the NAS's admin page through Entra ID. It is for federation practice and replaces nothing. It worked for the first time on 30 December.
+
+| Setting | Value |
+|---|---|
+| Identifier and Reply URL | The NAS's own address, the same text in both |
+| Signing option | Sign SAML response. This was the fix |
+| Name ID | My account's mail alias, which has to equal the user name on the NAS |
+| Assignment required | Yes, one user |
+| Conditional Access | [CA007](#ca007-ask-again-at-the-nas), MFA at every sign-in |
+
+- **The default was the fault.** Entra signs the assertion. The NAS looked for a signature on the response and found none.
+- **The Name ID decides which NAS user opens.** So whoever may change that alias in the tenant may choose the user. In a client's tenant I would look at who holds that right.
+- **The NAS adds no second factor on this route,** although its local sign-in asks for one. That is easy to miss when single sign-on is switched on for a device.
+
+I set up both sides, with Claude's pointer to compare the signing option. Not evidenced yet: a refusal of an unassigned account, CA007 asking again, and the sign-in log entries. Full write-up in [case study 60](case-studies.md#60-a-saml-sign-in-that-failed-on-a-missing-signature).

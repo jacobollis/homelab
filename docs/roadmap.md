@@ -1,9 +1,17 @@
 # Roadmap
 
-Open faults, known gaps and next work, as of 29 December 2026. Listed in priority order within each group.
+Open faults, known gaps and next work, as of 31 December 2026. Listed in priority order within each group.
 
 ## Done since the last snapshot (12 October)
 
+- SAML sign-in to the NAS working after five months, and a policy to ask for MFA each time. [Case study 60](case-studies.md#60-a-saml-sign-in-that-failed-on-a-missing-signature).
+- A new local model engine on llm01 behind Ollama's port, chosen on a fixed test, with Ollama as the spare. [Case study 61](case-studies.md#61-a-new-engine-behind-the-old-port).
+- The personal agent moved from ChatGPT to Claude, and a tool closed whose approval did not survive the move. [Case study 62](case-studies.md#62-an-approval-that-belonged-to-the-runtime).
+- Khoj and the old task manager replaced by apps on the NAS, archived and destroyed. [Case study 63](case-studies.md#63-a-forced-sync-that-emptied-the-index).
+- Proxmox's certificate checked by the monitoring, after a first try that left it blind for 56 minutes. [Case study 64](case-studies.md#64-a-certificate-check-that-blinded-the-monitoring).
+- The host's kernel log sent to the NAS, in place of netconsole. [Case study 65](case-studies.md#65-a-kernel-log-that-netconsole-could-not-carry).
+- Reminders that no longer repeat after a restart. [Case study 66](case-studies.md#66-reminders-that-came-back-after-every-release).
+- The NAS's UPS and the RTX 5080 read into the monitoring, an alert for Syncthing's lost network address, and the Mac mini set to shut itself down on a low battery. [Monitoring](monitoring-and-backups.md#ups).
 - One Microsoft sign-in for my own apps on the NAS, and their seven old passwords switched off. [Case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id).
 - Grafana and Open WebUI behind Entra ID, with a client secret shown on the way and replaced the same evening. [Case study 55](case-studies.md#55-a-client-secret-pasted-into-the-wrong-box).
 - A power page for the Proxmox host with a three-right token, in place of a phone app that signed in with a password. [Case study 56](case-studies.md#56-a-second-button-press-that-reset-a-windows-vm).
@@ -110,14 +118,16 @@ Open faults, known gaps and next work, as of 29 December 2026. Listed in priorit
 2. Read one backup report through the new mail path. The update script's reports already arrive by it.
 3. Find any other Defender reporting names the DNS blocklist stops, on the phone and both Macs, and prove the allowlist with a reversal test.
 4. Remove the per-container DNS workarounds now the NAS resolves through the gateway.
-5. Widen the vault sync check. It sees Syncthing stop, not Syncthing running without its network address.
-6. Optional: test the full UPS shutdown path at a time the host would be off anyway.
-7. Rebuild the out-of-band kernel log path (netconsole) on the working NIC. It died with the old one.
+5. Pull the plug of the NAS's UPS for two minutes. That should bring its first alert to Telegram and its end after it.
+6. Rerun the restore test for the web apps, whose own fault is corrected.
+7. Optional: test the full UPS shutdown path at a time the host would be off anyway.
 
 ## Security hardening
 
-- Prove that Entra refuses an unassigned account at the apps' sign-in, and decide whether that sign-in needs a Conditional Access policy of its own.
+- Prove that CA007 asks again at the NAS, with a wait of over five minutes between two sign-ins.
+- Prove that Entra refuses an unassigned account at the apps' sign-in and at the NAS, and decide whether that sign-in needs a Conditional Access policy of its own.
 - Remove the three Tailscale grants that served the commute app on the Mac mini, or keep the SSH one as a recorded decision.
+- An approval for the agent's filing tool that works under its present runtime. Written and tried on stand-ins, not installed.
 - A passkey for the admin account, once the authentication methods policy is checked.
 - Windows LAPS through Intune for the lab device, which currently has no local admin route by design.
 - A dedicated Tailscale tag for the subnet router, so route auto-approval applies to it alone.

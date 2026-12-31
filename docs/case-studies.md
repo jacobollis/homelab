@@ -528,7 +528,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **What I keep.** At least one group entry in the deny list. A list holding only the audited names would put turns back on the full surface, with an execution environment. After any change of runtime, provider or model, I read the tool list again and test each risky class with a request whose result I can check on disk.
 
-**Still open.** The fallback to a second provider when the subscription hits a usage limit is configured and not yet seen working. A multi-step mail task is not yet tested.
+**Still open when this was written.** The fallback to a second provider at a usage limit, and a multi-step mail task. The mail task passed in December. The fallback was never seen working, and the subscription ended on 30 December ([case study 62](#62-an-approval-that-belonged-to-the-runtime)).
 
 **Lessons.** Under a provider runtime, an agent's tool list is not its control surface. Read the framework's own policy docs before judging it. A refusal counts when the docs tie it to a policy and a canary on disk confirms it. A log can only audit what it records.
 
@@ -894,7 +894,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **Change.** Both boxes are hidden now. The client ID is shown only after Microsoft has accepted the pair. Results are searched for secrets before they are kept.
 
-**Not evidenced when this was written.** My own sign-in at both services in a browser. The script proved that Microsoft accepts each pair, and that each service sends the browser to the right tenant with its own client ID and return address.
+**Not evidenced when this was written.** My own sign-in at both services in a browser. The script proved that Microsoft accepts each pair, and that each service sends the browser to the right tenant with its own client ID and return address. I signed in at both that evening.
 
 **Lessons.** Hide every box that stands beside a secret. A secret that was seen is replaced, not explained. New one first, test it, then delete the old one.
 
@@ -912,7 +912,7 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 
 **The next explanation was wrong too.** Fast Startup was the second theory. The log ruled it out: Windows had never begun a shutdown. Two earlier single presses had left no trace at all.
 
-**State.** Shutting the host down from the page and waking it the next morning both worked. A guest start from it is not evidenced yet. The lab VM is still open, and I shut it down from inside Windows. If that VM stays, the guest agent goes in, installed in Windows first and enabled in Proxmox after that.
+**State.** Shutting the host down from the page and waking it the next morning both worked. Since then it has started a guest on three days, in 6 to 8 seconds. The lab VM is still open, and I shut it down from inside Windows. If that VM stays, the guest agent goes in, installed in Windows first and enabled in Proxmox after that.
 
 **The page was suspected once more.** The next afternoon the host went off by itself. The page's log held nothing for that minute. The host's journal read `Power key pressed short.` Most likely I had knocked the case. A short press does nothing now.
 
@@ -963,3 +963,122 @@ The leaked key still sits in each old copy of the file and in backups. Ignored f
 **Limits.** One task chose the model, and three small trials tested the split. That is a start, not a benchmark.
 
 **Lessons.** Test models on your own task. Tests written from a spec cannot see the spec's mistake, so run each build on real data before trusting it.
+
+## 60. A SAML sign-in that failed on a missing signature
+
+**Context.** Since July I had an enterprise app in Entra ID meant to sign me in to the NAS's admin page with SAML. It is for practice. The NAS keeps its own password and TOTP sign-in, and nothing depends on this one. It had never worked.
+
+**The message.** On 30 December the NAS said the URL was different from the SSO settings. Claude took that for the cause and sent me to compare the same address in three places. All three were right already.
+
+**What settled it.** The NAS's own log, read afterwards with a read-only script: `Verify SAML response failed. Reason: getSignature is null`. It was there twice, once for each of the last two tries. Entra signs the assertion inside the response unless told otherwise. The NAS was set to look for a signature on the response itself.
+
+**Change.** In Entra, the signing option went to Sign SAML response. The next sign-in worked.
+
+**What the message was tied to.** The sign-in page is readable script. By its code the message comes from a check of the host name when the button is pressed, and has nothing to do with signatures. Why it showed after those two tries is not explained.
+
+**Then the way in was narrowed.** Assignment is required, with one user. A sign-in in a private window worked after that. The NAS asks for no second factor of its own on this route, so I added a Conditional Access policy, CA007. It asks for MFA at every sign-in to this one app.
+
+**Not proved.** That CA007 asks again on a second sign-in, and that Entra refuses an account that is not assigned. CA007 went straight to On, with no report-only stage. I have not read the sign-in log.
+
+**Lessons.** Read the program's log before believing its message. A SAML answer can be signed in two places, so compare the signing option on both sides as closely as the addresses.
+
+## 61. A new engine behind the old port
+
+**Context.** Several of my apps, a chat front end and a probe all asked llm01 for answers on Ollama's port. I wanted to try Strata there, which splits a model between the graphics card and RAM. That lets a 16 GB card run a 40 GB model. Strata does not speak Ollama's language, and by its own documents it has had no outside security audit.
+
+**The test came first.** Claude wrote 30 questions from the prompts the apps really send, with made-up material, and fixed the marks before either model saw them. Each question was asked twice.
+
+| Model | Score | App answers, middle and slowest |
+|---|---|---|
+| `gpt-oss:20b` in Ollama | 129 of 140 | 0.7 s and 3.0 s |
+| Mistral 5 Nano in Strata | 140 of 140 | 2.7 s and 6.8 s |
+
+The new model is slower, and well inside the tightest limit any app sets, 40 seconds. The question that separated them asked for a serial number that the notes did not hold. `gpt-oss:20b` made one up both times.
+
+**One small program in place of many changes.** The first plan was to change each app, give Strata a key and open its port. Instead a small translator listens on Ollama's port while Strata runs. No app and no firewall rule changed. It passes on four addresses and refuses the rest, so Strata's settings and tools never meet the LAN. Strata itself listens on loopback only.
+
+**The way back is automatic.** The two services exclude each other. If Strata does not start, or gives no answer for two minutes, Ollama takes over on the same port. A new alert says so after half an hour, since the port answers either way.
+
+**Proof.** The translator's log showed good answers to each caller by address. A good answer in an app would have proved nothing, because some of them fall back to a hosted model by themselves. The first boot was the next morning. Strata took 73 seconds to load and no alert went out.
+
+**Not proved.** The fallback on llm01 itself. Switching, a crash and a failed start were tried on a real systemd with stand-ins for both engines.
+
+**The trial's own silence fired an alert.** Claude had set one for three hours. The rule that catches a forgotten silence fires after 30 minutes, and it did.
+
+**Lessons.** Answer on the old address before changing every caller. Set the bar before the second model runs. Ask a model for something that is not there. A fallback that hides the fault needs another proof.
+
+## 62. An approval that belonged to the runtime
+
+**Context.** The personal agent in [case study 34](#34-an-agents-deny-list-that-did-not-cover-its-runtime) reads mail and cannot send any. In December it also got one tool that moves a message into a review folder. Each call asked me on my phone first. Deny, allow once and a refused move to the bin were all proved.
+
+**The change.** On 30 December the agent moved from a ChatGPT subscription to Claude by API key. That changed the runtime under it as well.
+
+**What the rehearsal showed.** Claude rehearsed the switch on the installed version, with stand-ins for the model, the mail server and my phone. The filing tool moved a message at once and asked nobody. The approval was a setting that only the old runtime reads. Nothing in the agent's configuration looked different.
+
+**Response.** The tool went on the deny list as part of the switch. Afterwards the list of callable tools came from the gateway itself, not from the model's own account of it. It held six, all of them reading or status tools.
+
+**What comes next.** Claude has written a plugin that asks before each move and names the subject. A second lock in the mail server refuses any move that does not carry the plugin's permit, because a plugin that fails to load protects nothing. Both have run against stand-ins only. Neither is installed, and the tool stays closed until deny, no answer and allow once are proved on the real agent.
+
+**Lessons.** An approval can belong to the runtime and not to the tool. After a change of runtime, call every gated tool again and see it stopped. Ask the program what a model may call, not the model. Ask what happens when the guard itself is missing.
+
+## 63. A forced sync that emptied the index
+
+**Symptom.** Khoj, the search over my notes, gave the NAS an address it had not had since October. It named its source, and the source was an old copy. The index had last taken in my notes on 22 December, and the file that describes the NAS today was not in it.
+
+**The wrong repair.** Claude advised a forced sync from the Obsidian plugin, and I ran it. A count of the project's state and history files in the index read 14 before and 2 after.
+
+**Cause, read too late.** In the plugin's code a forced sync first deletes the owner's notes on the server, then uploads them in batches, and stops at the first batch that fails. The server took 112 seconds to store the first batch, and no second one came. The NAS's proxy most likely gave up after 60 seconds. The delete had worked and the upload had not. The notes themselves were safe in the vault. Why the index had stopped on 22 December is not known.
+
+**Decision.** No repair. A small app on the NAS already read the vault for my search page. Claude extended it to write, search by meaning and answer questions through llm01, and it took Khoj's place the same evening.
+
+**The gate.** Ten questions with known answers, two of them about things that are not in the notes. Ten of ten were right, none made up, in 7 to 11 seconds each.
+
+**What it may write.** The project files that document this estate are mounted read-only inside the app. A write from inside the container was refused by the file system. A rule in the app's code alone would have been a promise. A save over a note that another device has changed is refused as well.
+
+**Retirement.** Khoj came out of the monitoring and the app menu first. Then its container and the old task manager's were archived, both archives were read to their end, and only then were the containers destroyed.
+
+**Lessons.** Read what a force button deletes before pressing it. Take the same count before and after a repair. An answer from notes is as old as the index.
+
+## 64. A certificate check that blinded the monitoring
+
+**Context.** The Proxmox exporter had read the host's API without checking its certificate since the first build. A release on 31 December switched the check on.
+
+**The fault, Claude's.** Two files had to change together. The exporter now checked the certificate. Prometheus went on asking for the host by its address, which the certificate does not name. So the exporter got nothing from Proxmox for 56 minutes.
+
+**What it hid.** The alert for llm01 being down and both alerts for backup space read those metrics. A rule such as `pve_up == 0` says nothing when there is no reading at all. Nothing was wrong with the guests or the backups in that hour, but no alert would have said so.
+
+**Why the release passed.** Its own test asked by name, and the name worked. The rehearsal had missed it too, because the stand-in for the exporter answered to any name.
+
+**How it was found.** Claude read `Guests 0/2` on the page of checks, in the output I had pasted after a release.
+
+**Fix.** Prometheus asks by name and keeps the old label, so the history stays in one series. The stand-in was made to refuse as the real exporter does and shown to fail on the faulty release before the new one was tried on it. A new alert fires when the host is up and Proxmox gives no reading. The release script now lists every target Prometheus can read before it starts, and fails if one is missing at the end.
+
+**Lessons.** Test what the consumer asks, not a question of your own. Compare what could be read before a change with what can be read after it. An alert on a metric is blind when the metric goes. Two settings that only work together are one change, forward and back.
+
+## 65. A kernel log that netconsole could not carry
+
+**Gap.** When the host hangs, its last kernel messages die with it. netconsole used to send them off the box. It died with the old network card, and moving it to the working one had been on my list since October.
+
+**Why the plan was wrong.** Claude read the kernel's source before building. netconsole cannot use a card that belongs to a bridge, and the working card does. Attached to the bridge itself, it would have kept the containers' interfaces out.
+
+**What runs instead.** A small program on the host reads the kernel's message buffer and sends each warning or worse to a container on the NAS as one UDP packet. It is locked in memory, so it needs no disk once it runs. If the kernel panics, the board's firmware storage keeps the last messages, and the program sends them after the next start. The NAS accepts packets from the host alone.
+
+**The first install failed.** The container could not have the usual port for kernel logs. The error said only `OSError`. The NAS's own syslog service held the port. The second version took another one and prints the reason when a port is refused.
+
+**Proof and limit.** A real kernel line reached the NAS. A crash has not been seen through, and I will not stage one, because it would cut the power to every guest. A hang that stops the program too sends nothing more. An alert fires if the host has started and its kernel log stays silent.
+
+**Lessons.** Read the source before planning around a feature. Print the reason for a failed bind, and ask who holds the port.
+
+## 66. Reminders that came back after every release
+
+**Symptom.** On 31 December one due date reached my phone four times in an hour: resolved, firing, resolved, firing. That was one pair for each release I had run.
+
+**Cause.** The reminders are Prometheus alerts on a metric that my task app serves. A release restarts the app or Prometheus. The reading is gone for a minute, the alert ends, and with `for: 5m` it comes back as a new one. For an alert about a fault that is harmless. A reminder stands for days, so every restart repeats it.
+
+**Fix.** `keep_firing_for: 10m` carries the alert over the gap, and `for: 1m` lets it return before Alertmanager gives it up. A unit test showed the gap ending the old rule and not the new one. promtool cannot restart Prometheus, so the rest was tried on a real one with a stand-in for the app: the app away, Prometheus restarted, and both. The old rule fired again each time and the new one never did. The price is that a finished reminder stands for ten minutes more.
+
+**Not yet seen.** A later release that restarts the app or Prometheus and sends no second message.
+
+**A number that counted something else.** The same day closed a search that had run since the 30th. My page of checks said that one message to Telegram had failed. It had added up every kind of notification. In 14 days no message to Telegram had failed, and two pings to the external watchdog had. The two have rows of their own now.
+
+**Lessons.** An alert that lasts for days must outlive a restart. Try on the real program what a unit test cannot hold. Name what a number counts.

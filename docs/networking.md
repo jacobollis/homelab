@@ -105,7 +105,7 @@ One question stays open. The Lab-to-Gateway block policy counts about 60 hits a 
 
 ## Untrusted zone for the desktop VMs
 
-The second segmented network held the two desktop VMs, work01 and edit01, where I browsed and installed desktop software. They carried `tag:untrusted` on the tailnet, and the Untrusted zone brought the LAN in line with that. Both were destroyed in December 2026 ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). Since then the zone holds work02, a simpler work desktop that is not on the tailnet. The SMB rule went with the old desktop, proved by a probe before and after with a control, and the Tailscale rule went once nothing used it. The application block now covers Discord, Steam, Roblox and Instagram. The table below is the zone as it stands.
+The second segmented network held the two desktop VMs, work01 and edit01, where I browsed and installed desktop software. They carried `tag:untrusted` on the tailnet, and the Untrusted zone brought the LAN in line with that. Both were destroyed in December 2026 ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)). Since then the zone holds work02, a simpler work desktop that is not on the tailnet. The SMB rule went with the old desktop, proved by a probe before and after with a control, and the Tailscale rule went once nothing used it. The application block now covers a short list of applications, games and social sites among them. It began as a Discord block, and Discord has since come off it. The table below is the zone as it stands.
 
 | Name | Action | To | Protocol and port |
 |---|---|---|---|
@@ -114,7 +114,7 @@ The second segmented network held the two desktop VMs, work01 and edit01, where 
 | Untrusted allow ICMP to gateway | Allow | Gateway | ICMP echo request |
 | Untrusted block gateway | Block | Gateway | All |
 | Untrusted block ISP LAN | Block | External, the ISP router's subnet only | All |
-| Untrusted block Sites | Block | External, the Discord, Steam, Roblox and Instagram applications | All |
+| Untrusted block Sites | Block | External, a short list of applications | All |
 
 Design points:
 
@@ -229,7 +229,7 @@ After that, a time-boxed VPN lab that ends with every server turned off.
 
 ## Host firewalling
 
-llm01 runs ufw with default deny inbound. Ollama's port is allowed only on the Tailscale interface and from named LAN hosts: the NAS, which runs monitoring since December, the Khoj container and the chat front end's container. The exporters are allowed from the NAS only. The old monitoring container's rules were deleted when it was destroyed. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
+llm01 runs ufw with default deny inbound. The model port, Ollama's own, is allowed only on the Tailscale interface and from named LAN hosts: the NAS, which runs monitoring and my apps, and the chat front end's container. Since 30 December a small translator answers there for a different engine, under the same rules, and that engine listens on loopback only ([case study 61](case-studies.md#61-a-new-engine-behind-the-old-port)). The exporters are allowed from the NAS only. The rules for the old monitoring container and for Khoj were deleted when those containers were destroyed. Stable Diffusion's web API listens on all interfaces when running, and no rule opens it, so default deny keeps that unauthenticated API closed. I reach it through an SSH tunnel.
 
 Rules are by source address. During the renumber I added each consumer's new-address rule before it moved and deleted the old one afterwards.
 
@@ -240,7 +240,7 @@ Tailscale connects owned devices, infrastructure and a few untrusted VMs. The po
 | Zone | Who is in it |
 |---|---|
 | `autogroup:member` | My personal devices, untagged |
-| `tag:infra` | Proxmox host, NAS, llm01 and the task container |
+| `tag:infra` | Proxmox host, NAS and llm01 |
 | `tag:untrusted` | VMs where I browse and install desktop software. None since December 2026: work02 is not on the tailnet |
 | `tag:exit-node` | Three self-hosted exit nodes on European VPS providers, one in Norway for a Norwegian IP |
 
@@ -293,13 +293,13 @@ Two Tailscale behaviours that cost me time:
 
 ## Private names for home services
 
-Since December the chat front end, the task manager, Khoj, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy. Since late December so do twelve small web apps on the NAS, whose code Claude wrote ([architecture](architecture.md#nas)).
+Since December the chat front end, Grafana and a landing page answer over HTTPS at short names under a personal domain, through the NAS's reverse proxy. Since late December so do fourteen small web apps on the NAS, whose code Claude wrote ([architecture](architecture.md#nas)).
 
 - **No public records.** Each name exists only as a NextDNS rewrite to the NAS's LAN address. From mobile data with Tailscale off, the names do not resolve. Over the tailnet they load. The untrusted desktop of the time could not load them, which fitted its zone allowing only file sharing to the NAS.
 - **One wildcard certificate, from Let's Encrypt through acme.sh in DNS alias mode.** The personal domain's challenge name is a CNAME into the tenant domain's Cloudflare zone, so the NAS's existing one-zone token answers the challenge and nothing changes at the registrar at renewal. Staging first, then production. It went to DSM as a second certificate with its own name. I proved the default certificate untouched by reading what DSM's admin port served afterwards.
 - **A lookup that proved nothing.** My first check of the challenge record, asked of the registrar's usual nameserver, returned nothing. The domain sits on the registrar's premium DNS, with other nameservers. Ask for the NS records before querying a nameserver.
 - **A private name is not a sign-in.** My own apps open through one Microsoft sign-in since 28 December, and Grafana and the chat front end have one of their own since the 29th ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)). A few small feeds for phone widgets stay open to the LAN and the tailnet on purpose, because a widget cannot hold a credential.
-- **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. The task manager's name went to its replacement on the NAS on 28 December. Khoj's setting guards only its Django admin, not its API. Each backend still answers on its own address, the fallback when the NAS is down.
+- **Each app moved to its name.** Grafana's root URL, the task manager's public URL and Khoj's allowed host. The task manager's name went to its replacement on the NAS on 28 December, and Khoj's went with Khoj on the 31st. Each backend still answers on its own address, the fallback when the NAS is down.
 - **The landing page** is Homepage, pinned by digest, bound to the NAS's loopback, with its allowed-host check on and no Docker socket.
 - **Watched like the others.** The wildcard has had its own certificate probe since 22 December, so its expiry and a failed read both alert.
 

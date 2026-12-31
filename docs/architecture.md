@@ -20,7 +20,7 @@ The host is powered off overnight to save electricity. That decision has consequ
 
 ## Power
 
-- The host, the switch and the gateway sit on the battery outlets of one CyberPower UPS. The NAS has its own UPS, managed by DSM.
+- The host, the switch and the gateway sit on the battery outlets of one CyberPower UPS. The NAS has its own UPS, managed by DSM, which also feeds the Mac mini and the two speakers.
 - NUT runs on the host in standalone mode, listening on localhost only. `upsmon` is the primary and triggers the host shutdown.
 - The UPS's own low-battery thresholds were 5 minutes and 10 percent. That is too little time to stop two GPU VMs cleanly and wait on network storage. The driver now ignores the UPS's low-battery signal and raises its own at 20 minutes or 30 percent.
 - At the end of a shutdown the UPS cuts its outlets and restores them when mains returns.
@@ -28,6 +28,7 @@ The host is powered off overnight to save electricity. That decision has consequ
 - Known limit: the ISP router is not on the UPS, so in a house-wide outage the internet goes too and no alert can leave until power returns.
 - The firmware is set to power on when mains returns, read on its own settings screen, so the host should boot by itself when the UPS restores its outlets. Not yet tested: the full shutdown path end to end, which would prove that too.
 - A short press of the case's power button does nothing since 29 December. A press that day, most likely a knock, shut the host down cleanly. The host's journal named the button. Holding it still cuts the power, because that is the board's own function.
+- The Mac mini shuts itself down since 31 December. It asks the NAS once a minute how its UPS is, and stops below 30 percent or 10 minutes on battery, read twice in a row. No answer means it does nothing. Tried with made-up answers and one real one. A real shutdown, and the start when the power returns, are not proved.
 
 ## GPU passthrough
 
@@ -74,12 +75,13 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 
 | Drive | Pool | Holds |
 |---|---|---|
-| 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01, win11-ap01 |
-| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | tasks01, khoj01, chat01 (the desktop and test VMs until December) |
+| 4 TB NVMe | `pve` volume group, `local-lvm` | Host OS, llm01 and its model disk, win11-ap01 |
+| 4 TB NVMe | `gaming-nvme` thin pool (name kept from its first use) | chat01 alone (the desktop and test VMs until 22 December, two more containers until the 31st) |
 | 1 TB NVMe | `edit-nvme` thin pool | work02 and its model disk (the editing VM until December) |
 
 - Thin-pool autoextend is set globally at 80 percent threshold, 20 percent growth.
-- `gaming-nvme` is overcommitted on paper. vzdump warns about this on every backup. The warning is expected. Its volume group has no free space, so the pool cannot autoextend, and I watch data and metadata use with `lvs` rather than assuming headroom.
+- Neither 4 TB pool can autoextend. `gaming-nvme` fills its volume group, and `pve` has about 16 GB left. Since 23 December alerts watch the data and metadata use of every pool.
+- LVM warns that `local-lvm` is overcommitted, because it counts each of llm01's snapshots at its disk's full size. On paper that is over 6 TiB. On 31 December the pool held 6.8% data.
 - One M.2 slot is empty on purpose. Populating it takes PCIe lanes from the 5070 Ti slot.
 - Monitoring runs on the NAS since December, off the host entirely ([monitoring](monitoring-and-backups.md#monitoring-design)).
 
@@ -87,7 +89,7 @@ Drives are always resolved by serial number. Device names such as `nvme0n1` chan
 
 `local-lvm` held the desktop and both test VMs and was overcommitted on paper, with no room left in its volume group. `gaming-nvme`, the same drive model, sat at 1%. Before moving anything I read the pool layout. LVM had given the larger pool 2 MiB chunks and a small metadata volume, which read 11% full at 1% data. That was fixed overhead, not a pool near its limit, and `thin_metadata_size` agreed. I set a gate to stop moving at 50% metadata.
 
-Each VM moved stopped, with its EFI disk and TPM state, and kept every disk option. Afterwards `local-lvm` read about 6% and `gaming-nvme` about 32% data and 19% metadata. Both Windows VMs booted with their virtual TPM intact, and the desktop's first backup from the new pool was 44.9 GiB, as expected. The lab device and llm01 stayed where they were. The same pass cut the desktop and llm01 from 64 to 32 GB of RAM. Only one of the four VMs that share the RTX 5080 runs at a time, so cutting several of them lowers peak use by one VM's cut, not the sum.
+Each VM moved stopped, with its EFI disk and TPM state, and kept every disk option. Afterwards `local-lvm` read about 6% and `gaming-nvme` about 32% data and 19% metadata. Both Windows VMs booted with their virtual TPM intact, and the desktop's first backup from the new pool was 44.9 GiB, as expected. The lab device and llm01 stayed where they were. The same pass cut the desktop and llm01 from 64 to 32 GB of RAM. Only one of the four VMs that share the RTX 5080 runs at a time, so cutting several of them lowers peak use by one VM's cut, not the sum. llm01 went back to 64 GB on 30 December, for a model that sits partly in RAM ([case study 61](case-studies.md#61-a-new-engine-behind-the-old-port)).
 
 A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-verified Windows 11, Ubuntu, SystemRescue and Proxmox installers.
 
@@ -97,7 +99,7 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 
 | Name | OS | GPU | Role |
 |---|---|---|---|
-| llm01 | Ubuntu 24.04 | RTX 5070 Ti | Headless Ollama, `gpt-oss:20b` as the main model with a 32K context. Also hosts Stable Diffusion WebUI Forge, which is stopped unless needed because it competes for VRAM. |
+| llm01 | Ubuntu 24.04 | RTX 5070 Ti | The local AI for my apps and the chat front end. Since 30 December it runs Strata with Mistral 5 Nano at a 64K context, split between the card and RAM, with 64 GB of RAM and a disk of its own for the model. Ollama with `gpt-oss:20b` is stopped and takes over by itself if Strata fails ([case study 61](case-studies.md#61-a-new-engine-behind-the-old-port)). Also hosts Stable Diffusion WebUI Forge, which is stopped unless needed because it competes for VRAM. |
 | win11-ap01 | Windows 11 Pro 26H2 | none | Intune lab device on its own Lab VLAN and firewall zone. Registered with Autopilot, Entra joined, enrolled, compliant, BitLocker on, Defender onboarded. Disposable by design. |
 | win11-ap02 | none installed | none | An empty shell for MD-102 labs. |
 | work02 | Kubuntu 26.04 | RTX 5080 | A simple work desktop on the TV, on the Untrusted VLAN, made awkward to game on: a small system disk, no controller, no admin rights for the daily account, and a gateway block on game and social sites. Not on the tailnet, no backup ([case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown)). Since 27 December it also runs Strata, a local AI app that keeps part of a model on the card and the rest in RAM. For that it has 80 GB of RAM and a second disk for model files ([case study 59](case-studies.md#59-a-local-model-that-built-the-specs-mistake)). |
@@ -106,13 +108,13 @@ A separate NVMe drive in a USB enclosure is a Ventoy boot drive with checksum-ve
 
 | Name | Role |
 |---|---|
-| tasks01 | Vikunja task manager. I never came to use it, because it is off when the host is. A task app on the NAS took its place on 28 December, and the container is due for removal. |
-| khoj01 | Khoj, a self-hosted search and chat over my Obsidian vault. Chat runs on llm01 over the LAN. Search embeddings run locally in the container. |
 | chat01 | Open WebUI, a browser and phone chat front end for llm01's models. Its own container, so model work on llm01 never takes the interface down. Not on the tailnet: remote devices reach it through the NAS subnet route. llm01's firewall allows it by source address only. In the nightly backup pool and probed by monitoring. Open WebUI is pinned to a release tag and updated as a deliberate change, after a container backup and a cold copy of its database. A text-to-speech sidecar in the same compose stack reads answers aloud in Norwegian for listening practice. It publishes no port, so only Open WebUI can reach it, and it runs on CPU, leaving llm01's VRAM alone. |
 
 ### Updates
 
-A script on the host updates the containers and llm01. The work desktop and the Intune lab devices are left out. A systemd timer runs it on Saturday mornings, and it waits until the host has been up 10 minutes, so a run missed overnight does not start on top of the morning's catch-up backups. Every run mails its outcome, aborts included. After an OK run it keeps the newest two of its own pre-update snapshots on each VM and deletes the rest. See [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) and [case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
+A script on the host updates chat01 and llm01. The work desktop and the Intune lab devices are left out. A systemd timer runs it on Saturday mornings, and it waits until the host has been up 10 minutes, so a run missed overnight does not start on top of the morning's catch-up backups. Every run mails its outcome, aborts included. After an OK run it keeps the newest two of its own pre-update snapshots on each VM and deletes the rest. See [case study 37](case-studies.md#37-an-update-script-that-killed-its-own-upgrade) and [case study 41](case-studies.md#41-weekly-guest-updates-with-a-report-that-cannot-be-skipped).
+
+The host itself I upgrade by hand. On 31 December a read-only script found it on a newer kernel than my notes held. The package log showed an upgrade I had run on 23 December and not written down, the second time that month.
 
 ### Retired
 
@@ -122,6 +124,7 @@ Each retirement was a decision, not an accident. The reasons are in [decisions](
 - work01, the daily desktop on CachyOS, edit01, the DaVinci Resolve VM on Rocky Linux 8.10, and two Windows test VMs, all of which shared the RTX 5080. Destroyed in December 2026, the desktop and the editing VM with protected final archives ([case study 45](case-studies.md#45-tearing-down-four-gpu-vms)).
 - An n8n automation container, a Terraform container and a container-image update watcher.
 - mon01, the old monitoring container, destroyed in December after monitoring moved to the NAS and a soak passed ([case study 42](case-studies.md#42-retiring-the-old-monitoring-container)).
+- tasks01, a Vikunja task manager I never came to use because it was off when the host was, and khoj01, Khoj's search and chat over my notes. Small apps on the NAS do both jobs. Destroyed on 31 December, after an archive of each was read to its end ([case study 63](case-studies.md#63-a-forced-sync-that-emptied-the-index)).
 - A Hetzner VPS that hosted a self-hosted chat service.
 - The self-hosted UniFi Network controller container. The UniFi gateway now runs the controller. The container was kept stopped for 30 days as the rollback and destroyed in November, with two final archives kept protected.
 - A RHEL 10 VM used for the Intune Linux lab. The lab finished, so the VM was deleted after its Intune and Entra records were removed.
@@ -136,13 +139,14 @@ Synology DS1525+.
 - Runs the monitoring stack in Container Manager since December 2026 ([monitoring](monitoring-and-backups.md#monitoring-design)).
 - DSM's firewall read enabled and held no rules, so it filtered nothing. Its first rules, in December, admit Alertmanager's port from the Proxmox host alone. The gateway's zones remain the main network control in front of the NAS.
 - Reverse proxy for the home services on private names, with a wildcard certificate, and host of the landing page and the status feed ([networking](networking.md#private-names-for-home-services)).
-- Since late December, host of twelve small web apps of my own, each in containers of its own behind the same proxy: personal records, planning, a media archive, a public transport planner and a power page for the Proxmox host. Claude wrote the code. They run as an unprivileged user with a read-only root and every capability dropped, and listen on loopback only.
-- One sign-in opens them all, through Entra ID ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)).
+- Since late December, host of fourteen small web apps of my own, each in containers of its own behind the same proxy: personal records, planning, notes, a media archive, a public transport planner and a power page for the Proxmox host. Claude wrote the code. They run as an unprivileged user with a read-only root and every capability dropped, and listen on loopback only.
+- One sign-in opens them all, through Entra ID ([case study 54](case-studies.md#54-one-sign-in-for-seven-apps-through-entra-id)). DSM's own admin page takes a Microsoft sign-in too since 30 December, by SAML, beside its password and TOTP ([case study 60](case-studies.md#60-a-saml-sign-in-that-failed-on-a-missing-signature)).
 - One script installs, tests and rolls back every app ([case study 58](case-studies.md#58-fifteen-installers-replaced-by-one-script)).
 - Their data is in the offsite backup's scope. The apps with a database have it copied into the backed-up share first, and the others keep their files there. A restore was proved for the first five apps on 26 December ([case study 53](case-studies.md#53-a-restore-test-that-failed-on-a-good-backup)). On 29 December the same test covered eight, and all passed but one. That one failed through a fault in the test, since corrected and not yet run again.
 - Resolves through the gateway since December. Before that it used the ISP router, which my records missed for at least two months ([case study 43](case-studies.md#43-a-nas-that-resolved-through-the-isp-router-for-two-months)).
 - Tailscale subnet router for the home LAN. It is not an exit node.
-- On its own UPS over USB, with DSM's UPS support enabled.
+- On its own UPS over USB, with DSM's UPS support enabled. The status feed reads that UPS through DSM since 31 December ([monitoring](monitoring-and-backups.md#ups)).
+- Keeps the Proxmox host's kernel warnings, sent over the LAN as they happen ([case study 65](case-studies.md#65-a-kernel-log-that-netconsole-could-not-carry)).
 - NFS exports are scoped to the single client address that uses each one.
 - Hub for Obsidian vault sync through Syncthing, which listens on the NAS's tailnet address only. A boot task restores Tailscale's kernel interface, waits for its address and restarts Syncthing, after a package update left Tailscale in userspace mode and sync stopped for nine days ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)).
 - RAID 6 over five drives, Btrfs volume. Data scrubbing had never run when I first checked, so a drive rebuild would have been the first full read of some data in a year. The first full scrub, started by hand, completed in about six and a half hours with the pool healthy. It now runs monthly.

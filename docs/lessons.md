@@ -58,7 +58,7 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **An idle PCIe link reading is not evidence of degradation.** NVIDIA cards drop to Gen1 at idle. Measure under load.
 - **Map slots to root ports with `dmidecode -t 9` before changing a per-slot BIOS setting.**
 - **`qm showcmd --pretty` shows what QEMU is actually told.** `qm config` is the abstraction.
-- **A model must fit fully in VRAM with its context to be usable for interactive work.** Benchmarks of models that spill to system RAM do not transfer.
+- **Under Ollama, a model must fit fully in VRAM with its context to be usable for interactive work.** Benchmarks of models that spill to system RAM do not transfer. This was a limit of the engine, not of the card. Another engine runs a 40 GB model on the same 16 GB card at a usable speed ([case study 61](case-studies.md#61-a-new-engine-behind-the-old-port)).
 - **Keep Ollama's local settings in a systemd drop-in.** The installer rewrites the main unit on every upgrade.
 - **On CachyOS, prefer AUR source packages over `-bin` packages** for anything linking system libraries.
 
@@ -491,3 +491,33 @@ Operating principles from running this estate. Each one cost me time before I wr
 - **An older installer that still works is the dangerous one.** It puts back what it carries.
 - **Tests written from a spec cannot see the spec's mistake.** Run the build on real data.
 - **An unknown device in a reading is a question, not a bug.**
+
+## Messages, logs and what a test asks
+
+- **Read the program's log before believing its message.** A sign-in page blamed the address, and the log named a missing signature.
+- **A SAML answer can be signed in two places.** Compare the signing option on both sides.
+- **Test what the consumer asks, not a question of your own.** A check by name passed while Prometheus asked by address and got nothing.
+- **Compare what could be read before a change with what can be read after it.** That finds a silent source whatever caused it.
+- **An alert on a metric is blind when the metric goes.** Give each source its own alert for no reading.
+- **Two settings that only work together are one change,** forward and back.
+- **An alert that lasts for days must outlive a restart.** `keep_firing_for` bridges the gap.
+- **Name what a number counts.** "One message failed" sent me looking for a Telegram message that had never failed.
+- **"Not read" is not "off".** A check has three answers: yes, no and not read.
+- **Read the kernel's source before planning around netconsole.** It cannot use a card that belongs to a bridge.
+- **Print the reason for a failed bind, and ask who holds the port.**
+- **Read the machine beside the notes now and then.** One `uname -r` showed an upgrade I had not written down.
+
+## Models, agents and force buttons
+
+- **Answer on the old address before changing every caller.** One small translator took the place of several changes.
+- **Set the bar before the second model runs.** Questions, marks and the pass rule come first.
+- **Ask a model for something that is not there.** Only that question showed which one makes things up.
+- **A fallback that hides the fault needs another proof.** Read the log of the part that should have answered.
+- **An approval can belong to the runtime and not to the tool.** After a change of runtime, call every gated tool again and see it stopped.
+- **Ask the program what a model may call, not the model.**
+- **Ask what happens when the guard itself is missing.** The tool should need something that only the guard can give.
+- **Read what a force button deletes before pressing it.** One emptied an index and then failed to fill it.
+- **An answer from notes is as old as the index.**
+- **Let plain code hold a model to its text.** A number or a quote that is not in the document is thrown away before I see it.
+- **Give an app the right to write only where it must.** A read-only mount is a fact. A rule in the code is a promise.
+- **Read a last archive to its end before destroying what it came from.**

@@ -17,9 +17,9 @@ Since December 2026 the monitoring stack runs on the NAS, off the host it watche
 
 The containers run in Synology's Container Manager, pinned to the versions mon01 ran. Data lives in named volumes, because the share's access control refused writes by the containers' user. Rule edits reload with SIGHUP. The two main config files are bind-mounted as single files, so after editing either I restart that container and read the file inside it: an in-place edit replaces the file, and the container keeps the old one.
 
-73 rules, covering the alert path itself, availability, storage, SMART, thermal, power, Ollama, application probes, NAS backup space, backup coverage and age, certificates, NVMe bus drops, NVMe kernel errors, the gateway, silences, the mail domain's MX record, the status feed, the offsite backup, stale readings, due dates, vault sync, the switch ports, the exit nodes, and the web apps on the NAS and their nightly database copies.
+85 rules over 42 targets, covering the alert path itself, availability, storage, SMART, thermal, power, both GPUs, the local model, application probes, NAS backup space, backup coverage and age, certificates, NVMe bus drops, NVMe kernel errors, the gateway, silences, the mail domain's MX record, the status feed, the offsite backup, stale readings, due dates, vault sync, the switch ports, the exit nodes, the host's kernel log, and the web apps on the NAS and their nightly database copies.
 
-How each alert is proved has changed. The earlier alerts were proved end to end: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December every new or changed rule is unit-tested with promtool against data that should and should not fire it, and the old rule is run through the same test first. Most rules added since 23 December are proved in unit tests only. Of those, the MX record and status feed alerts were drilled through to Telegram, and two due-date alerts and one for the media archive have reached it on real events. The rest have not been seen on the phone. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)). A rule can also read a metric that does not exist and never fire at all ([case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire)).
+How each alert is proved has changed. The earlier alerts were proved end to end: invert or redirect the condition, watch it fire and resolve on Telegram, then set it back in the same sitting and grep the rule file. Since December every new or changed rule is unit-tested with promtool against data that should and should not fire it, and the old rule is run through the same test first. Most rules added since 23 December are proved in unit tests only. Of those, the MX record and status feed alerts were drilled through to Telegram, and all three due-date alerts and one for the media archive have reached it on real events. The rest have not been seen on the phone. Proving that an alert fires does not prove it fires on the right event ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)). A rule can also read a metric that does not exist and never fire at all ([case study 51](case-studies.md#51-seven-drive-alerts-that-could-never-fire)).
 
 ### Drive-fault detection
 
@@ -44,6 +44,8 @@ In October 2026 the RTX 5070 Ti fell off the bus at boot. llm01 kept running and
 
 Proved by pointing `absent()` at a series name that does not exist. Firing and resolved both reached Telegram.
 
+The RTX 5080 has a watch of its own since 31 December. Its VM is untrusted and cannot reach the NAS, by design, so the host does the asking. Once a minute it checks that the card answers on the bus. While a VM holds the card, it also runs `nvidia-smi` inside that VM through the guest agent and takes nothing but plain numbers from it. No firewall rule changed. A card that no VM uses reads Free, which is not a fault. An alert fires after three minutes without an answer from the bus, the state in [case study 47](case-studies.md#47-a-gpu-that-fell-off-the-bus-after-one-shutdown). It is proved in unit tests only.
+
 ### Certificates
 
 - `CertExpiringSoon` warns when any probed certificate has under 21 days left.
@@ -58,15 +60,27 @@ A dead gateway also cuts the NAS's way to Telegram, so that alert only arrives o
 
 ### UPS
 
-NUT's exporter feeds three rules: on battery, low battery, and runtime under 25 minutes, five minutes before the shutdown threshold. The runtime rule used to fire below 5 minutes, after the host would already have been shutting down.
+NUT's exporter feeds three rules for the host's UPS: on battery, low battery, and runtime under 25 minutes, five minutes before the shutdown threshold. The runtime rule used to fire below 5 minutes, after the host would already have been shutting down.
 
 Since December the low-battery and runtime rules also require the UPS to be on battery. Under the lab's peak load the UPS's runtime estimate falls below its own low threshold, and it raises its low-battery flag while still on mains, so both alerts fired with no outage ([case study 35](case-studies.md#35-two-alert-rules-that-fired-on-the-wrong-event)). NUT's shutdown acts only on battery and low battery together, so the shutdown itself was never at risk.
 
 Alertmanager's warning route waits 30 seconds before its first send. With a 30-second `for` on the rule, an outage shorter than about 75 seconds never notifies, because it resolves first. A 55-second test pull did exactly that. That is the intended floor, and it is written down so a short test is not mistaken for a broken path.
 
+The NAS's UPS is read too since 31 December. DSM already runs a NUT server for it, so the status feed asks that one, and nothing new touches the USB cable. Its metrics have names of their own, because older rules add up the host's without a label. Four alerts cover it: on battery, low battery, no reading for 15 minutes, and a battery that needs replacing. They are proved in unit tests only. In a power cut to the whole house none of them gets out, because the ISP router has no UPS.
+
 ### Application probes
 
-blackbox_exporter probes the task manager, Khoj, Open WebUI and Ollama over HTTP. Each has a rule that fires after three minutes of failure. The alert path was tested end to end.
+blackbox_exporter probes Open WebUI and llm01's model port over HTTP. Each has a rule that fires after three minutes of failure. The alert path was tested end to end, on the probes of two containers that were retired on 31 December.
+
+The model port answers whichever engine is behind it, so another rule says when the spare engine has been running for 30 minutes ([case study 61](case-studies.md#61-a-new-engine-behind-the-old-port)).
+
+### Proxmox readings
+
+Guest and storage state come from the Proxmox API through an exporter, which checks the host's certificate since 31 December. For 56 minutes that day it read nothing, and the alerts that depend on it were blind. A rule now fires when the host is up and Proxmox gives no reading ([case study 64](case-studies.md#64-a-certificate-check-that-blinded-the-monitoring)).
+
+### Kernel log of the host
+
+The host sends each kernel warning to the NAS as it happens, so the last lines before a hang are not lost with it. A rule fires if the host has started and its kernel log stays silent ([case study 65](case-studies.md#65-a-kernel-log-that-netconsole-could-not-carry)).
 
 ### Dead-man's switches
 
@@ -77,7 +91,7 @@ Healthchecks checks are rotated without a gap: create the new check, repoint the
 
 ### Planned downtime
 
-The host powers off most nights, and every host and guest alert used to fire each time. Ten scrape jobs for the host and its guests carry a `domain: pve` label. At a clean shutdown a unit on the host posts a silence on that label to Alertmanager, and at boot it expires it. The unit is ordered after the guest service, so the silence lands before any guest stops and lifts only after they have started. A crash or a power loss posts no silence, so those still alert. A rule fires if a silence outlives the boot by 30 minutes. The gateway, the NAS certificate and the watchdog carry no label, so the silence cannot hide them.
+The host powers off most nights, and every host and guest alert used to fire each time. Eight scrape jobs for the host and its guests carry a `domain: pve` label, ten until two containers went on 31 December. At a clean shutdown a unit on the host posts a silence on that label to Alertmanager, and at boot it expires it. The unit is ordered after the guest service, so the silence lands before any guest stops and lifts only after they have started. A crash or a power loss posts no silence, so those still alert. A rule fires if a silence outlives the boot by 30 minutes. The gateway, the NAS certificate and the watchdog carry no label, so the silence cannot hide them.
 
 Proved three ways: a crash (the host's exporter stopped, the alert fired and was not suppressed), a stuck silence (the rule fired at 31 minutes) and a real overnight power-off (8 alerts suppressed, the watchdog the only one active, the silence expired at boot).
 
@@ -105,7 +119,7 @@ Added in December ([case study 50](case-studies.md#50-an-undo-that-emptied-the-a
 
 ### Gateway, exit nodes and outside services
 
-Added on 29 December. The alerts here are proved in unit tests. None is confirmed on Telegram yet.
+Added on 29 December. The alerts here are proved in unit tests. Only the lost-device alert has fired on a real event, for the borrowed switch below.
 
 - **The gateway is read by a small exporter of its own.** Standard-library Python, reading the UniFi API with a local account that can only view. The password is sent only to the machine whose certificate it already knows.
 - **It keeps totals, not names.** The gateway's front page also returns device names, hardware addresses and the public address. None of that is stored.
@@ -116,14 +130,18 @@ Added on 29 December. The alerts here are proved in unit tests. None is confirme
 
 ### Alerts that open tickets
 
-An alert that has fired for an hour opens a ticket in my task app. The ticket closes itself 15 minutes after the alert has gone, unless I wrote in it. Nothing is concluded while the watchdog is missing, or from a host alert while the host is off. Proved with a made-up alert, not yet with a real one.
+An alert that has fired for an hour opens a ticket in my task app. The ticket closes itself 15 minutes after the alert has gone, unless I wrote in it. Nothing is concluded while the watchdog is missing, or from a host alert while the host is off. Proved with a made-up alert, and since with a real one: the alert for the borrowed switch opened a ticket on 29 December and closed it by itself.
 
 ### A page of checks
 
-A page on the NAS runs about 55 read-only checks when I open it: alerts, every app at its own port and through the proxy, certificates, backups, the network and the lab. What is wrong comes first.
+A page on the NAS runs more than 60 read-only checks when I open it: alerts, every app at its own port and through the proxy, certificates, backups, the network and the lab. What is wrong comes first.
 
 - **Rules decide. A model only writes.** Fixed rules judge each check. If something is wrong, llm01 gets the finished list and writes two or three sentences. It can be wrong about a cause, but it cannot hide or invent a finding.
 - **It can only look.** The checks run in a read-only container as a user with no rights, with no key and no host login. The first plan was a root task on the NAS. A reader that already existed could see everything it needed.
+
+### Reminders
+
+Due dates are alerts too, with a route of their own and daytime hours. They stand for days, so they have to outlive a restart. Since 31 December they use `keep_firing_for` to bridge the gap ([case study 66](case-studies.md#66-reminders-that-came-back-after-every-release)).
 
 ### Backup coverage check
 
@@ -139,14 +157,15 @@ Listed so they are not mistaken for coverage:
 
 - **Mail delivery.** The MX record is checked. Delivery itself is not, and nothing alerts if the host's reports stop arriving. They bounced for two months before I noticed ([case study 39](case-studies.md#39-host-mail-that-bounced-for-two-months)).
 - **No syslog receiver yet** for the gateway's firewall and IPS logs.
-- **Vault sync, in part.** An alert since 29 December fires when Syncthing on the NAS stops answering. It would not have caught the nine-day outage ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)), when Syncthing ran and its network address was gone. I still read each device's last-seen time on the NAS weekly.
+- **Vault sync, on the devices.** One alert fires when Syncthing on the NAS stops answering. Since 31 December a second one fires when Syncthing runs and takes no connection on its tailnet address, which is what the nine-day outage looked like ([case study 32](case-studies.md#32-a-nas-update-that-silently-stopped-vault-sync-for-nine-days)). Both are proved in unit tests only. Neither says that a device has fallen behind, so I still read each device's last-seen time on the NAS weekly.
+- **A crash of the host.** The path for its kernel log is built and has carried real lines, but no crash.
 
 ## Backups
 
 | Job | Schedule | Scope | Retention |
 |---|---|---|---|
 | nightly-lxc | 01:00 | Every container in the `nightly-lxc` pool | 7 daily, 4 weekly |
-| weekly-llm01 | Sunday 00:00 | llm01, about 130 GB per archive | 2 weekly |
+| weekly-llm01 | Sunday 00:00 | llm01 without its model disk, about 130 GB per archive | 2 weekly |
 | Offsite | 02:00 | NAS Hyper Backup to a Hetzner Storage Box: the NAS's shares and the container archives. VM archives stay on the NAS: the first filter for that never matched, and its replacement was proved on 22 December ([case study 40](case-studies.md#40-a-backup-filter-that-never-matched)) | Nightly incrementals |
 
 Design points:
@@ -160,7 +179,7 @@ Design points:
 - **The desktop's game library disk had no backup, by design.** The games could be downloaded again, so the disk carried Proxmox's `backup=0` flag. Local game saves lived on it too, which I found only at the teardown in December ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib), [case study 45](case-studies.md#45-tearing-down-four-gpu-vms)).
 - **Expect a desktop archive close to the disk's used space, after a trim.** The desktop, retired in December, had a filesystem that already compresses with zstd, so vzdump's zstd barely shrank it. Blocks the guest has freed but the thin pool still holds are copied too. In November they made the archive 123 GiB with 93G in use ([case study 19](case-studies.md#19-a-desktop-backup-that-grew-from-24-to-447-gib)).
 - **The Autopilot lab VM has no backup, by design.** The value of those labs lives in tenant-side objects. Rollback points are Proxmox snapshots taken per lab, and deleted once the lab is banked.
-- **Khoj's database is backed up crash-consistent,** since Postgres runs live in Docker. Acceptable in snapshot mode. A clean dump would need a pre-backup hook.
+- **The chat front end's database is backed up crash-consistent,** since it is written live in Docker. Acceptable in snapshot mode. A clean dump would need a pre-backup hook.
 
 Two behaviours worth knowing:
 
